@@ -268,6 +268,7 @@ type Question struct {
 	Required  bool          `db:"required"`
 	Sensitive bool          `db:"sensitive"`
 	SurveyID  sql.NullInt64 `db:"survey_id"` // empty for the screener
+	PanelID   int64         `db:"panel_id"`  // 0 in a study
 }
 
 func lines(s string) []string {
@@ -327,40 +328,8 @@ func (a *App) AddQuestion(ctx context.Context, who Actor, q Question) error {
 		}
 		q.Accept = "" // nobody passes or fails a survey
 	}
-	p, err := a.Policy(ctx)
-	if err != nil {
+	if q, err = a.checkQuestion(ctx, q); err != nil {
 		return err
-	}
-	q.Label = clean(q.Label, 500)
-	q.Options = strings.Join(lines(clean(q.Options, 4000)), "\n")
-	q.Accept = strings.Join(lines(clean(q.Accept, 4000)), "\n")
-	if q.Label == "" {
-		return UserErr("Write the question")
-	}
-	if q.Sensitive && !p.On("sensitive_questions") {
-		return UserErr("Sensitive questions are switched off in Data and AI controls")
-	}
-	switch q.Kind {
-	case "text":
-		q.Options, q.Accept = "", ""
-	case "number":
-		q.Options = ""
-		if q.Accept != "" {
-			if _, _, ok := numberRange(q.Accept); !ok {
-				return UserErr("Write the range that qualifies as 18-65, 18- or -65")
-			}
-		}
-	case "single", "multiple":
-		if len(q.OptionList()) < 2 {
-			return UserErr("Give at least two choices, one on each line")
-		}
-		for _, x := range q.AcceptList() {
-			if !slices.Contains(q.OptionList(), x) {
-				return UserErr(fmt.Sprintf("%q qualifies but is not one of the choices", x))
-			}
-		}
-	default:
-		return UserErr("Choose a kind of question")
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		id, err := insert(ctx, tx, "INSERT INTO questions(study_id,label,kind,options,accept,required,sensitive,survey_id) VALUES(?,?,?,?,?,?,?,?)", q.StudyID, q.Label, q.Kind, q.Options, q.Accept, q.Required, q.Sensitive, q.SurveyID)
@@ -369,6 +338,46 @@ func (a *App) AddQuestion(ctx context.Context, who Actor, q Question) error {
 		}
 		return a.audit(ctx, tx, who, q.kindOf()+".add_question", s.Ref(), fmt.Sprintf("question %d", id))
 	})
+}
+
+// checkQuestion tidies a question, and refuses one that could not be answered.
+func (a *App) checkQuestion(ctx context.Context, q Question) (Question, error) {
+	p, err := a.Policy(ctx)
+	if err != nil {
+		return q, err
+	}
+	q.Label = clean(q.Label, 500)
+	q.Options = strings.Join(lines(clean(q.Options, 4000)), "\n")
+	q.Accept = strings.Join(lines(clean(q.Accept, 4000)), "\n")
+	if q.Label == "" {
+		return q, UserErr("Write the question")
+	}
+	if q.Sensitive && !p.On("sensitive_questions") {
+		return q, UserErr("Sensitive questions are switched off in Data and AI controls")
+	}
+	switch q.Kind {
+	case "text":
+		q.Options, q.Accept = "", ""
+	case "number":
+		q.Options = ""
+		if q.Accept != "" {
+			if _, _, ok := numberRange(q.Accept); !ok {
+				return q, UserErr("Write the range that qualifies as 18-65, 18- or -65")
+			}
+		}
+	case "single", "multiple":
+		if len(q.OptionList()) < 2 {
+			return q, UserErr("Give at least two choices, one on each line")
+		}
+		for _, x := range q.AcceptList() {
+			if !slices.Contains(q.OptionList(), x) {
+				return q, UserErr(fmt.Sprintf("%q qualifies but is not one of the choices", x))
+			}
+		}
+	default:
+		return q, UserErr("Choose a kind of question")
+	}
+	return q, nil
 }
 
 func (a *App) DeleteQuestion(ctx context.Context, who Actor, studyID, id int64) error {
@@ -699,36 +708,6 @@ func (a *App) PublicScreener(ctx context.Context, token string) (Study, error) {
 		return Study{}, err
 	}
 	return one[Study](ctx, a.DB, "SELECT "+studyColumns+" FROM studies s WHERE s.screener_token=? AND s.status='recruiting'", token)
-}
-
-func (a *App) PublicPanel(ctx context.Context, token string) (Panel, error) {
-	if err := a.publicOn(ctx); err != nil {
-		return Panel{}, err
-	}
-	return one[Panel](ctx, a.DB, "SELECT "+panelColumns+" FROM panels x WHERE x.token=? AND x.open=1", token)
-}
-
-func (a *App) JoinPanel(ctx context.Context, x Panel, in ParticipantInput) error {
-	who := Actor{Name: "visitor", Via: ViaPublic}
-	if strings.TrimSpace(in.Email) == "" {
-		return UserErr("Enter an email address")
-	}
-	in.Source = fmt.Sprintf("panel %d", x.ID)
-	return a.tx(ctx, func(tx *sql.Tx) error {
-		id, created, err := a.addParticipant(ctx, tx, who, in)
-		if err != nil {
-			return err
-		}
-		if !created {
-			if err := a.refuseAI(ctx, tx, who, id, in.AIOk); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO panel_members VALUES(?,?,?)", x.ID, id, now()); err != nil {
-			return err
-		}
-		return a.audit(ctx, tx, who, "panel.join", ParticipantRef(id), fmt.Sprintf("panel %d", x.ID))
-	})
 }
 
 // Link returns the address of a participant's own page for one study, making it on first use.

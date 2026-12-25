@@ -551,14 +551,14 @@ var Placeholders = []string{"{{name}}", "{{study}}", "{{link}}", "{{session}}"}
 var placeholderRE = regexp.MustCompile(`\{\{[^}]*\}\}`)
 
 // wording tidies a subject and message, and refuses a placeholder that would never be filled.
-func wording(subject, body string) (string, string, error) {
+func wording(subject, body string, allowed []string) (string, string, error) {
 	subject, body = clean(strings.ReplaceAll(subject, "\n", " "), 200), clean(body, 20000)
 	if subject == "" || body == "" {
 		return "", "", UserErr("Write a subject and a message")
 	}
 	for _, x := range placeholderRE.FindAllString(subject+body, -1) {
-		if !slices.Contains(Placeholders, x) {
-			return "", "", UserErr(x + " is not a placeholder. Use " + strings.Join(Placeholders, ", ") + ".")
+		if !slices.Contains(allowed, x) {
+			return "", "", UserErr(x + " is not a placeholder. Use " + strings.Join(allowed, ", ") + ".")
 		}
 	}
 	return subject, body, nil
@@ -570,7 +570,7 @@ func (a *App) DraftMessage(ctx context.Context, who Actor, studyID int64, pids [
 	if len(pids) == 0 {
 		return UserErr("Choose at least one person")
 	}
-	subject, body, err := wording(subject, body)
+	subject, body, err := wording(subject, body, Placeholders)
 	if err != nil {
 		return err
 	}
@@ -674,6 +674,27 @@ func (a *App) Render(ctx context.Context, who Actor, studyID, id int64) (ReadyMe
 	return m, nil
 }
 
+// deliver emails a message, unless someone has sent it by hand, and says how it went.
+func (a *App) deliver(ctx context.Context, ref, to, subject, body string, byHand bool) (status, problem string, err error) {
+	if byHand {
+		return "sent_by_hand", "", nil
+	}
+	policy, err := a.Policy(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	if !policy.On("outbound_email") || a.Mailer == nil {
+		return "", "", UserErr("This kit does not send email. Copy the message into your own mail system, then mark it as sent.")
+	}
+	if to == "" {
+		return "", "", UserErr(ref + " has no email address")
+	}
+	if err := a.Mailer.Send(to, subject, body); err != nil {
+		return "failed", "The mail server did not accept the message", nil
+	}
+	return "sent", "", nil
+}
+
 // Send emails a draft, or records that it was sent by hand.
 func (a *App) Send(ctx context.Context, who Actor, studyID, id int64, byHand bool) error {
 	m, err := a.Render(ctx, who, studyID, id)
@@ -683,22 +704,9 @@ func (a *App) Send(ctx context.Context, who Actor, studyID, id int64, byHand boo
 	if m.Status != "draft" && m.Status != "failed" {
 		return UserErr("This message has already been sent")
 	}
-	status, problem := "sent_by_hand", ""
-	if !byHand {
-		policy, err := a.Policy(ctx)
-		if err != nil {
-			return err
-		}
-		if !policy.On("outbound_email") || a.Mailer == nil {
-			return UserErr("This kit does not send email. Copy the message into your own mail system, then mark it as sent.")
-		}
-		if m.To == "" {
-			return UserErr(m.Ref() + " has no email address")
-		}
-		status = "sent"
-		if err := a.Mailer.Send(m.To, m.Subject, m.Body); err != nil {
-			status, problem = "failed", "The mail server did not accept the message"
-		}
+	status, problem, err := a.deliver(ctx, m.Ref(), m.To, m.Subject, m.Body, byHand)
+	if err != nil {
+		return err
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		sent := now()

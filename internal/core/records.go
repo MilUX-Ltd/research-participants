@@ -383,7 +383,7 @@ func (a *App) SaveTemplate(ctx context.Context, who Actor, t Template) (int64, e
 	if t.Name = clean(t.Name, 120); t.Name == "" {
 		return 0, UserErr("Give the wording a name")
 	}
-	if t.Subject, t.Body, err = wording(t.Subject, t.Body); err != nil {
+	if t.Subject, t.Body, err = wording(t.Subject, t.Body, Placeholders); err != nil {
 		return 0, err
 	}
 	t.Lang = a.Langs.Get(t.Lang).Code

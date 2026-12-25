@@ -65,8 +65,8 @@ func SurveyPart(v Survey, qs []Question) Part {
 	return part("Survey: "+v.Title, append([]Text{{"Survey title", v.Title}, {"Survey introduction", v.Intro}}, questionTexts(qs)...)...)
 }
 
-func PanelPart(x Panel) Part {
-	return part("Sign-up page", Text{"Name", x.Name}, Text{"Description", x.Description}, Text{"How details are used", x.Privacy})
+func PanelPart(x Panel, qs []Question) Part {
+	return part("Sign-up page", append([]Text{{"Name", x.Name}, {"Description", x.Description}, {"How details are used", x.Privacy}}, questionTexts(qs)...)...)
 }
 
 func PanelOwner(id int64) string { return fmt.Sprintf("panel %d", id) }
@@ -104,7 +104,11 @@ func (a *App) PanelWording(ctx context.Context, who Actor, id int64) (Wording, e
 		return Wording{}, err
 	}
 	x, _, err := a.Panel(ctx, who, id)
-	return Wording{Owner: PanelOwner(id), Title: x.Name, Parts: []Part{PanelPart(x)}}, err
+	if err != nil {
+		return Wording{}, err
+	}
+	qs, err := a.PanelQuestions(ctx, id)
+	return Wording{Owner: PanelOwner(id), Title: x.Name, Parts: []Part{PanelPart(x, qs)}}, err
 }
 
 // Translated returns what has been translated for an owner, by English text.

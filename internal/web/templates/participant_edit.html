@@ -5,7 +5,8 @@
 {{template "field" (map "Name" "phone" "Label" "Phone number" "Type" "tel" "Value" (.F "phone" $p.Phone))}}
 {{template "area" (map "Name" "access_needs" "Label" "Access needs" "Help" "What they need to take part. Record the need, and leave out the medical reason." "Value" (.F "access_needs" $p.AccessNeeds))}}
 {{template "area" (map "Name" "notes" "Label" "Notes" "Help" "They can ask to read this." "Value" (.F "notes" $p.Notes))}}
-<h2>Used to choose people</h2><p>These are stored against the participant number and may be shown to an AI assistant if one is allowed. Keep them general enough not to identify anyone.</p>
+{{range .D.Fields}}{{$n := printf "f%d" .ID}}{{$v := $.F $n (index $p.Fields .Label)}}{{if .Choices}}<div class="field"><label for="{{$n}}">{{.Label}}</label><select id="{{$n}}" name="{{$n}}"><option value="">Not known</option>{{range .ChoiceList}}<option{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}</select></div>{{else}}{{template "field" (map "Name" $n "Label" .Label "Value" $v)}}{{end}}
+{{end}}<h2>Used to choose people</h2><p>These are stored against the participant number and may be shown to an AI assistant if one is allowed. Keep them general enough not to identify anyone.</p>
 {{template "field" (map "Name" "role" "Label" "Role" "Value" (.F "role" $p.Role))}}
 {{template "field" (map "Name" "affiliation" "Label" "Affiliation" "Help" "An organisation or type of organisation" "Value" (.F "affiliation" $p.Affiliation))}}
 {{template "field" (map "Name" "region" "Label" "Region" "Value" (.F "region" $p.Region))}}

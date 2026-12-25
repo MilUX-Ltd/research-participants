@@ -169,6 +169,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 		if d["Reminders"], err = a.RemindersWaiting(c, c.who); err != nil {
 			return "", "", nil, err
 		}
+		if d["Panels"], err = a.PanelsWaiting(c, c.who); err != nil {
+			return "", "", nil, err
+		}
 		return "home", "Home", d, nil
 	})
 
@@ -186,6 +189,22 @@ func identity(c *ctx) core.ParticipantInput {
 	}
 }
 
+// details reads a person's record from a staff form, with the organisation's own fields.
+func (s *Server) details(c *ctx) (core.ParticipantInput, error) {
+	in := identity(c)
+	own, err := s.App.Fields(c)
+	in.Fields = map[string]string{}
+	for _, f := range own {
+		in.Fields[f.Label] = c.form(fmt.Sprintf("f%d", f.ID))
+	}
+	return in, err
+}
+
+func question(c *ctx) core.Question {
+	return core.Question{Label: c.form("label"), Kind: c.form("kind"), Options: c.form("options"), Accept: c.form("accept"),
+		Required: c.form("required") == "on", Sensitive: c.form("sensitive") == "on"}
+}
+
 func (s *Server) participantRoutes(page func(string, pageFunc), action func(string, actionFunc, pageFunc)) {
 	a := s.App
 	at := func(id int64) string { return fmt.Sprintf("/participants/%d", id) }
@@ -197,11 +216,16 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 			"CanExport": c.who.Admin() || c.policy.On("researcher_export") && c.policy.On("researcher_contact")}, err
 	})
 	newPage := func(c *ctx) (string, string, data, error) {
-		return "participant_edit", "Add a person", data{"P": core.Participant{AIOk: "unasked"}, "New": true}, nil
+		own, err := a.Fields(c)
+		return "participant_edit", "Add a person", data{"P": core.Participant{AIOk: "unasked"}, "New": true, "Fields": own}, err
 	}
 	page("/participants/new", newPage)
 	action("/participants", func(c *ctx) (string, error) {
-		id, err := a.CreateParticipant(c, c.who, identity(c))
+		in, err := s.details(c)
+		if err != nil {
+			return "", err
+		}
+		id, err := a.CreateParticipant(c, c.who, in)
 		return at(id), err
 	}, newPage)
 	importPage := func(c *ctx) (string, string, data, error) {
@@ -241,16 +265,33 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 		if d["Contacts"], err = a.Contacts(c, c.who, p.ID); errors.Is(err, core.ErrForbidden) {
 			d["NoContacts"], err = true, nil
 		}
+		if err != nil {
+			return "", "", nil, err
+		}
+		if d["Fields"], err = a.Fields(c); err != nil {
+			return "", "", nil, err
+		}
+		if c.who.Admin() {
+			d["SignUps"], err = a.SignUps(c, c.who, p.ID)
+		}
 		return "participant", p.Ref(), d, err
 	}
 	page("/participants/{id}", show)
 	edit := func(c *ctx) (string, string, data, error) {
 		p, err := a.Participant(c, c.who, c.id("id"))
-		return "participant_edit", "Change " + p.Ref(), data{"P": p}, err
+		if err != nil {
+			return "", "", nil, err
+		}
+		own, err := a.Fields(c)
+		return "participant_edit", "Change " + p.Ref(), data{"P": p, "Fields": own}, err
 	}
 	page("/participants/{id}/edit", edit)
 	action("/participants/{id}/edit", func(c *ctx) (string, error) {
-		return at(c.id("id")) + "?done=saved", a.UpdateParticipant(c, c.who, c.id("id"), identity(c))
+		in, err := s.details(c)
+		if err != nil {
+			return "", err
+		}
+		return at(c.id("id")) + "?done=saved", a.UpdateParticipant(c, c.who, c.id("id"), in)
 	}, edit)
 	action("/participants/{id}/status", func(c *ctx) (string, error) {
 		return at(c.id("id")) + "?done=saved", a.SetParticipantStatus(c, c.who, c.id("id"), c.form("status"))
@@ -298,12 +339,18 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 			if d["Rows"], err = s.progress(c, w); err != nil {
 				return "", "", nil, err
 			}
+			if d["Undecided"], err = a.Undecided(c, c.who, x.ID); err != nil {
+				return "", "", nil, err
+			}
+			if d["Questions"], err = a.PanelQuestions(c, x.ID); err != nil {
+				return "", "", nil, err
+			}
 		}
 		return "panel", x.Name, d, err
 	}
 	page("/panels/{id}", panel)
 	action("/panels/{id}", func(c *ctx) (string, error) {
-		_, err := a.SavePanel(c, c.who, core.Panel{ID: c.id("id"), Name: c.form("name"), Description: c.form("description"), Privacy: c.form("privacy"), Open: c.form("open") == "on"})
+		_, err := a.SavePanel(c, c.who, core.Panel{ID: c.id("id"), Name: c.form("name"), Description: c.form("description"), Privacy: c.form("privacy"), Open: c.form("open") == "on", Approve: c.form("approve") == "on"})
 		return fmt.Sprintf("/panels/%d?done=saved", c.id("id")), err
 	}, panel)
 	panelLanguage := func(c *ctx) (string, string, data, error) {
@@ -326,6 +373,59 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 		in := c.form("remove") == ""
 		return fmt.Sprintf("/panels/%d?done=saved", c.id("id")), a.SetPanelMember(c, c.who, c.id("id"), c.form("participant"), in)
 	}, panel)
+	action("/panels/{id}/questions", func(c *ctx) (string, error) {
+		next := fmt.Sprintf("/panels/%d", c.id("id"))
+		if id := c.num("delete"); id > 0 {
+			return next + "?done=removed", a.DeletePanelQuestion(c, c.who, c.id("id"), int64(id))
+		}
+		q := question(c)
+		q.PanelID = c.id("id")
+		return next + "?done=added", a.AddPanelQuestion(c, c.who, q)
+	}, panel)
+	action("/panels/{id}/decide", func(c *ctx) (string, error) {
+		pids, err := refs(c.r.PostForm["who"])
+		if err != nil {
+			return "", err
+		}
+		do := c.form("do")
+		if do != "approve" && do != "decline" {
+			return "", core.UserErr("Choose approve or decline")
+		}
+		return fmt.Sprintf("/panels/%d?done=saved", c.id("id")), a.DecideSignUps(c, c.who, c.id("id"), pids, do == "approve")
+	}, panel)
+
+	news := func(c *ctx) (string, string, data, error) {
+		list, err := a.PanelMessages(c, c.who, c.id("id"))
+		if err != nil {
+			return "", "", nil, err
+		}
+		x, _, err := a.Panel(c, c.who, c.id("id"))
+		q := c.r.URL.Query()
+		return "panel_messages", "Messages to " + x.Name, data{"X": x, "List": list, "Placeholders": strings.Join(core.PanelPlaceholders, ", "), "Made": q.Get("made"), "Left": q.Get("left"),
+			"Drafts": slices.ContainsFunc(list, func(m core.PanelMessage) bool { return m.Status == "draft" || m.Status == "failed" })}, err
+	}
+	page("/panels/{id}/messages", news)
+	action("/panels/{id}/messages", func(c *ctx) (string, error) {
+		if c.form("do") == "delete" {
+			return c.r.URL.Path + "?done=removed", a.DeletePanelDrafts(c, c.who, c.id("id"), 0)
+		}
+		made, left, err := a.DraftPanelMessage(c, c.who, c.id("id"), c.form("to"), c.form("subject"), c.form("body"))
+		return fmt.Sprintf("%s?made=%d&left=%d", c.r.URL.Path, made, left), err
+	}, news)
+	page("/panels/{id}/messages/{msg}", func(c *ctx) (string, string, data, error) {
+		m, err := a.ReadyPanelMessage(c, c.who, c.id("id"), c.id("msg"))
+		return "panel_message", m.Subject, data{"M": m, "CanSend": c.policy.On("outbound_email") && a.Mailer != nil}, err
+	})
+	action("/panels/{id}/messages/{msg}", func(c *ctx) (string, error) {
+		next := fmt.Sprintf("/panels/%d/messages", c.id("id"))
+		switch c.form("do") {
+		case "delete":
+			return next + "?done=removed", a.DeletePanelDrafts(c, c.who, c.id("id"), max(c.id("msg"), 1))
+		case "send", "sent_by_hand":
+			return next + "?done=saved", a.SendPanelMessage(c, c.who, c.id("id"), c.id("msg"), c.form("do") == "sent_by_hand")
+		}
+		return "", core.UserErr("Choose what to do with the message")
+	}, news)
 }
 
 func download(c *ctx, kind, name, body string) {
@@ -423,8 +523,9 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		if id := c.num("delete"); id > 0 {
 			return at(c, "/screener?done=removed"), a.DeleteQuestion(c, c.who, c.id("id"), int64(id))
 		}
-		return at(c, "/screener?done=added"), a.AddQuestion(c, c.who, core.Question{StudyID: c.id("id"), Label: c.form("label"), Kind: c.form("kind"), Options: c.form("options"),
-			Accept: c.form("accept"), Required: c.form("required") == "on", Sensitive: c.form("sensitive") == "on"})
+		q := question(c)
+		q.StudyID = c.id("id")
+		return at(c, "/screener?done=added"), a.AddQuestion(c, c.who, q)
 	}, screener)
 	// The same form a visitor sees, for a researcher to fill in with someone.
 	assisted := tab("assisted", func(c *ctx, st core.Study, d data) (err error) {
@@ -949,20 +1050,34 @@ func (s *Server) publicRoutes(public func(string, pageFunc), action func(string,
 		return c.r.URL.Path + c.keep("?thanks"), a.Screen(c, core.Actor{Name: "visitor", Via: core.ViaPublic}, st, application(c))
 	}, screen)
 
-	join := func(c *ctx) (string, string, data, error) {
+	// joining loads the panel behind a sign-up link and settles the language.
+	joining := func(c *ctx) (core.Panel, []core.Question, error) {
 		x, err := a.PublicPanel(c, c.r.PathValue("token"))
-		if err == nil {
-			_, err = c.offer(core.PanelOwner(x.ID), c.r.URL.Path, "", core.PanelPart(x))
+		if err != nil {
+			return x, nil, err
 		}
+		qs, err := a.PanelQuestions(c, x.ID)
+		if err == nil {
+			_, err = c.offer(core.PanelOwner(x.ID), c.r.URL.Path, "", core.PanelPart(x, qs))
+		}
+		return x, qs, err
+	}
+	join := func(c *ctx) (string, string, data, error) {
+		x, qs, err := joining(c)
 		if err == nil && c.r.URL.Query().Has("thanks") {
 			c.langs = nil
-			return "thanks", "Thank you", data{"Text": "You have joined. The research team will be in touch when there is a study that suits you."}, nil
+			said := "You have joined. The research team will be in touch when there is a study that suits you."
+			if x.Reviews(qs) {
+				// The same for everyone, so it does not say whose answers matched.
+				said = "Your answers have been sent. The research team will look at them and may be in touch."
+			}
+			return "thanks", "Thank you", data{"Text": said}, nil
 		}
-		return "join", x.Name, data{"X": x}, err
+		return "join", x.Name, data{"X": x, "Questions": qs, "Posted": c.r.PostForm}, err
 	}
 	public("/join/{token}", join)
 	action("/join/{token}", func(c *ctx) (string, error) {
-		x, err := a.PublicPanel(c, c.r.PathValue("token"))
+		x, _, err := joining(c)
 		if err != nil {
 			return "", err
 		}
@@ -971,7 +1086,7 @@ func (s *Server) publicRoutes(public func(string, pageFunc), action func(string,
 		}
 		in := identity(c)
 		in.Notes, in.Tags = "", ""
-		return c.r.URL.Path + c.keep("?thanks"), a.JoinPanel(c, x, in)
+		return c.r.URL.Path + c.keep("?thanks"), a.JoinPanel(c, x, in, answersGiven(c))
 	}, join)
 
 	// own loads the study and person behind a personal link and settles the language.
@@ -1219,6 +1334,21 @@ func (s *Server) recordRoutes(page func(string, pageFunc), action func(string, a
 	action("/requests/{id}", func(c *ctx) (string, error) {
 		return "/requests?done=saved", a.CloseRequest(c, c.who, c.id("id"), c.form("outcome"), c.form("note"))
 	}, requests)
+
+	fields := func(c *ctx) (string, string, data, error) {
+		if !c.who.Admin() {
+			return "", "", nil, core.ErrForbidden
+		}
+		list, err := a.Fields(c)
+		return "fields", "Your own fields", data{"List": list}, err
+	}
+	page("/fields", fields)
+	action("/fields", func(c *ctx) (string, error) {
+		return "/fields?done=added", a.AddField(c, c.who, core.Field{Label: c.form("label"), Choices: c.form("choices")})
+	}, fields)
+	action("/fields/{id}", func(c *ctx) (string, error) {
+		return "/fields?done=removed", a.DeleteField(c, c.who, c.id("id"), c.form("confirm"))
+	}, fields)
 
 	templates := func(c *ctx) (string, string, data, error) {
 		list, err := a.Templates(c)

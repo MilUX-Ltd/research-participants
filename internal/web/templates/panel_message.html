@@ -1,0 +1,2 @@
+{{define "main"}}{{$m := .D.M}}<p class="small"><a href="/panels/{{$m.PanelID}}/messages">Messages to the panel</a></p><h1>{{$m.Subject}}</h1>
+{{template "message-body" (map "M" $m "CanSend" .D.CanSend)}}{{end}}

@@ -2,6 +2,14 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.4.0 (25 December 2026)
+
+- **Questions when people join a panel**, in every language the panel is translated into. Someone whose answers do not match waits for an administrator to decide. The kit never turns anyone down by itself.
+- **Approve or decline sign-ups.** A panel can hold everyone until an administrator has looked. Someone declined, and held for no other reason, comes up for deletion after a number of days that you set.
+- **Write to a whole panel.** Each person gets their own copy, and someone reads each one before it is sent.
+- **Your own fields** on a person's record, with a list of choices if you want one. They are encrypted, searchable, and included in import and export. An assistant never sees them.
+- One new control, "Days to keep someone declined for a panel". After an upgrade it starts at 30.
+
 ## 0.3.0 (25 December 2026)
 
 - **Session reminders.** The kit prepares a reminder before each session from your approved wording. It can email it too, if you allow that.

@@ -13,6 +13,7 @@ The government preset is a strict place to start. This page says what it does, h
 - Someone who has just taken part rests for 30 days before another study.
 - A reminder is prepared before each session, for someone to send.
 - If you set up single sign-on, only administrators can still use a password, and the kit asks for its own second step unless your provider says it did.
+- Nobody is turned down for a panel automatically. An administrator decides, and the details of someone declined come up for deletion after 30 days.
 - Records come up for review after 12 months, and people are signed out after 15 idle minutes.
 - A second sign-in step is needed whenever other computers can reach the kit.
 
