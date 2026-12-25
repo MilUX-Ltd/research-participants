@@ -5,6 +5,7 @@ Newest first. One line each: what happened, and what to do about it.
 - 2026-12-25. A consent form can be half translated, or go out of step when the English changes. Translations are keyed by the English text, so they lapse by themselves (AT-34).
 - 2026-12-25. Some sign-in providers send an email address that nobody has checked. Tie an account to the provider's own number for a person, and use the address once at most (AT-32).
 - 2026-12-25. Go does not know that the acceptance tests build the program, so it can reuse an old pass. Run tests with `-count=1`.
+- 2026-12-25. Adding a library means adding its licence and any notice to `THIRD_PARTY.md`. Two were missed until AT-40 checked.
 - 2026-12-25. Tags cannot be pushed from every place a change is made. A person starts the release from the Actions page, and the version comes from the changelog, so the two cannot disagree.
 - 2026-12-25. The `go` line in `go.mod` is the version that CI and the release build use, exactly. Left at 1.26.0 it would have shipped a binary with 43 known flaws in the standard library. Keep it at the newest patch release; the vulnerability check fails when it falls behind.
 - 2026-12-25. An earlier "yes" to AI in one study outlived a later general "no". Consent needs a time as well as an answer. Test the order of events, not only the state (AT-17).
