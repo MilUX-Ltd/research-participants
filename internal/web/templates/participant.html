@@ -12,6 +12,6 @@
 <form class="inline" method="post" action="{{$u}}/requests">{{template "select" (map "Name" "kind" "Label" "They asked for" "Options" .D.Rights "Value" (.F "kind" "access"))}}{{template "field" (map "Name" "received" "Label" "Received on" "Type" "date" "Value" (.F "received" .D.Today) "Need" true)}}<button class="quiet">Record the request</button></form>{{end}}
 <h2>Studies</h2>{{if .D.Studies}}<ul>{{range .D.Studies}}<li><a href="/studies/{{.ID}}/people/{{$p.ID}}">{{.Title}}</a></li>{{end}}</ul>{{else}}<p class="soft">Not in any study you can see.</p>{{end}}
 {{if and .Admin (ne $p.Status "erased")}}<details{{if .Error}} open{{end}}><summary>Erase this person</summary>
-<p>This removes their name, contact details, notes, screener answers, signatures and messages for good. Older backups still hold them until you delete those.</p>
+<p>This removes their name, contact details, notes, screener answers, signatures and messages for good. Older backups still hold them until you delete those. Any files listed for them become due, and you still need to delete the files themselves.</p>
 <form class="inline" method="post" action="{{$u}}/erase">{{template "field" (map "Name" "confirm" "Label" (printf "Type %s to confirm" $p.Ref) "Need" true)}}<button class="danger">Erase for good</button></form></details>{{end}}
 {{end}}
