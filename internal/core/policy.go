@@ -81,6 +81,7 @@ var Controls = []Control{
 
 	{Key: "public_forms", Where: Outside | InStudy, Group: groupOutward, Label: "Public web forms", Help: "Panel sign-up, screeners, and each participant's own page. When off, researchers fill these in with the participant.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "outbound_email", Where: Outside | InStudy, Group: groupOutward, Label: "Send email from this server", Help: "Needs a mail server in the configuration. When off, messages are prepared for you to send from your own mail system.", Options: onOff, Preset: [3]string{Off, On, On}},
+	{Key: "update_checks", Where: Kit, Group: groupOutward, Label: "Look for new versions on GitHub", Help: "Mac app only. Once a day, the app asks GitHub which version is newest. It sends nothing about you or your data, but GitHub sees this computer's network address. Nothing is installed until an administrator says so.", Options: onOff, Preset: [3]string{Off, Off, Off}},
 
 	{Key: "reminders", Where: InStudy, Group: groupOutward, Label: "Session reminders", Help: "\"Prepare\" writes each reminder for someone to send. \"Send\" emails it without anyone pressing a button, if email is on.", Options: []string{Off, "prepare", "send"}, Preset: [3]string{"prepare", "send", "send"}},
 	{Key: "reminder_hours", Where: InStudy, Group: groupOutward, Label: "Hours before a session to remind people", Help: "Nobody is reminded of a session they booked later than this.", Min: 1, Max: 336, Preset: [3]string{"24", "24", "24"}},

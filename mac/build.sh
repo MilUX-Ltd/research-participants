@@ -1,5 +1,6 @@
 #!/bin/bash
 # Builds "Research Participants.app" and a zip of it. Run on a Mac: mac/build.sh 0.1.0
+# Set EXTRA_LDFLAGS to change what the program is linked with; only tests need it.
 # Set SIGN_IDENTITY to a Developer ID to sign for distribution; the default signs for local use.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,7 +11,7 @@ app="$work/Research Participants.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/icon.iconset"
 
 for arch in arm64 amd64; do
-  CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$work/participants-$arch" ./cmd/participants
+  CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$version ${EXTRA_LDFLAGS:-}" -o "$work/participants-$arch" ./cmd/participants
 done
 lipo -create -output "$app/Contents/MacOS/participants" "$work/participants-arm64" "$work/participants-amd64"
 for arch in arm64 x86_64; do

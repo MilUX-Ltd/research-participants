@@ -2,6 +2,14 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.6.0 (26 December 2026)
+
+- **The Mac app can update itself.** It says when a new version is out, and an administrator presses a button to install it. The app closes and opens again with its data where it was.
+- It never contacts GitHub until an administrator turns that on, in Settings, Updates. No preset turns it on.
+- It installs only a newer version that is signed with this project's key.
+- You need to install this version by hand once more. Updates from here on can come from inside the app.
+- Linux and Docker have not changed.
+
 ## 0.5.0 (25 December 2026)
 
 - **Each study has its own rules.** You choose how strict a study is when you start it, and studies can differ. Set-up no longer asks.

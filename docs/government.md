@@ -39,7 +39,7 @@ Use your department's own consent form and participant information. The starting
 - It is meant for personal data at OFFICIAL. **Do not put anything classified above that in it**, including in notes, study titles and locations.
 - Participants' links to defence can be sensitive in themselves. So can a list of them. Think about aggregation as well as each record.
 - Turn on full disk encryption. Keep the key file on a different disk or in your secrets store if you can.
-- The kit makes no outbound connections, except to a mail server or a single sign-on provider if you set one up.
+- The kit makes no outbound connections, except to a mail server or a single sign-on provider if you set one up, and to GitHub if an administrator lets the Mac app look for new versions. No preset turns that on.
 
 ## If you want AI
 

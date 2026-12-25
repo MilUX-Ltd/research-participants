@@ -11,7 +11,7 @@ These hold whatever the controls say:
 - see where recordings and files are kept, the contact log, data requests or message wording
 - add someone who is resting between studies
 - send a message, make a participant's link, approve an incentive or mark one as given
-- change the controls or open a study to AI
+- change the controls, open a study to AI, or update the app
 - export or erase someone
 - see or do more than the person whose token it holds
 

@@ -5,6 +5,7 @@ What the kit promises to stay the same between releases. A change here that brea
 - **Settings**: the environment variables in `docs/install.md`.
 - **Commands**: `serve`, `mcp`, `backup`, `verify-audit`, `health`, `phrases`, `version`.
 - **Files**: `participants.db` and `participants.key`. Language files in `languages/`. The database updates itself on start. Released migrations are never edited.
+- **Updates**: `internal/update` finds, checks and unpacks a new Mac app. The program then stops with code 75, and `mac/main.swift` swaps the inside of the bundle. See `docs/releasing.md` for the signing key.
 - **Controls**: the keys in `docs/controls.md`. Each says where it applies: the kit, people and panels, or a study. `App.Policy` gives the first two and `App.StudyPolicy` gives a study's. A new control starts at its government value.
 - **Connector**: tool names, arguments and the fields they return, in `docs/ai.md`.
 - **Research pack**: file names, the fields at the top of a participant page, and the CSV columns.

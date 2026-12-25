@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var update = flag.Bool("update", false, "rewrite docs/controls.md")
+var rewrite = flag.Bool("update", false, "rewrite docs/controls.md")
 
 // The published test vectors for SHA-1 in RFC 6238, cut to six digits.
 func TestTOTPVectors(t *testing.T) {
@@ -114,7 +114,7 @@ func TestControlsDocument(t *testing.T) {
 		}
 	}
 	const path = "../../docs/controls.md"
-	if *update {
+	if *rewrite {
 		if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
 			t.Fatal(err)
 		}

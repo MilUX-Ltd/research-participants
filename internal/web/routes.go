@@ -178,6 +178,11 @@ func (s *Server) routes(mux *http.ServeMux) {
 			if err != nil {
 				return "", "", nil, err
 			}
+			if a.Updater != nil {
+				if d["Update"], err = a.UpdateStatus(c.who); err != nil {
+					return "", "", nil, err
+				}
+			}
 			d["HasStudies"], d["HasPeople"], d["GetStarted"] = studies, people, !studies || !people
 			d["Dir"], d["KeyFile"], d["KeyInside"] = a.Dir, a.KeyFile, filepath.Dir(a.KeyFile) == a.Dir
 		}
@@ -1277,7 +1282,9 @@ func calendar(summary string, x core.SlotView) string {
 
 func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string, actionFunc, pageFunc)) {
 	a := s.App
-	page("/settings", func(c *ctx) (string, string, data, error) { return "settings", "Settings", data{}, nil })
+	page("/settings", func(c *ctx) (string, string, data, error) {
+		return "settings", "Settings", data{"Updates": a.Updater != nil}, nil
+	})
 
 	account := func(c *ctx) (string, string, data, error) {
 		tokens, err := a.Tokens(c, c.user.ID)
@@ -1368,6 +1375,14 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 	action("/retention/{id}/keep", func(c *ctx) (string, error) {
 		return "/retention?done=saved", a.KeepParticipant(c, c.who, c.id("id"), c.form("reason"))
 	}, retention)
+
+	updates := func(c *ctx) (string, string, data, error) {
+		st, err := a.UpdateStatus(c.who)
+		return "updates", "Updates", data{"U": st, "On": c.policy.On("update_checks")}, err
+	}
+	page("/updates", updates)
+	action("/updates/look", func(c *ctx) (string, error) { return "/updates", a.LookForUpdate(c, c.who) }, updates)
+	action("/updates/install", func(c *ctx) (string, error) { return "/updates", a.InstallUpdate(c, c.who, c.form("version")) }, updates)
 
 	page("/audit", admin(func(c *ctx) (string, string, data, error) {
 		var before int64

@@ -12,6 +12,8 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
+    # Holds the key that signs updates. Only main can use it: see docs/releasing.md.
+    environment: release
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -35,6 +37,10 @@ jobs:
             cp LICENSE THIRD_PARTY.md README.md docs/install.md deploy/participants.service "stage/participants-$VERSION/"
             tar -C stage -czf "dist/release/participants-$VERSION-linux-$arch.tar.gz" "participants-$VERSION"
           done
+      - name: Sign the update for Macs
+        run: go run ./internal/update/sign "$VERSION" dist/release
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
       - name: List what is inside
         run: go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 app -licenses -json -output "dist/release/sbom-$VERSION.cdx.json" -main cmd/participants .
       - run: cd dist/release && shasum -a 256 -- * > SHA256SUMS && cat SHA256SUMS

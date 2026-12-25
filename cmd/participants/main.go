@@ -23,6 +23,7 @@ import (
 	"github.com/milux-ltd/research-participants/internal/core"
 	"github.com/milux-ltd/research-participants/internal/lang"
 	"github.com/milux-ltd/research-participants/internal/mcpserver"
+	updater "github.com/milux-ltd/research-participants/internal/update"
 	"github.com/milux-ltd/research-participants/internal/web"
 )
 
@@ -43,6 +44,12 @@ Usage:
 Settings come from the environment. See docs/install.md.
 `
 
+// errUpdate means a new version is ready, and the Mac app should swap it in.
+var errUpdate = errors.New("closing to install a new version")
+
+// updateExit is the exit code that tells the Mac app so.
+const updateExit = 75
+
 func main() {
 	log.SetFlags(log.LstdFlags | log.LUTC)
 	command := "serve"
@@ -54,6 +61,9 @@ func main() {
 	if err := run(ctx, command, os.Args[min(2, len(os.Args)):]); err != nil {
 		fmt.Fprintln(os.Stderr, "participants:", err)
 		stop()
+		if errors.Is(err, errUpdate) {
+			os.Exit(updateExit)
+		}
 		os.Exit(1)
 	}
 }
@@ -194,6 +204,12 @@ func serve(ctx context.Context) error {
 		}
 	}
 
+	update := make(chan struct{})
+	app.Updater, err = updater.New(os.Getenv("PARTICIPANTS_APP_PATH"), os.Getenv("PARTICIPANTS_UPDATE_DIR"), version, func() { close(update) })
+	if err != nil {
+		return err
+	}
+
 	s := &web.Server{App: app, Version: version, TrustProxy: os.Getenv("PARTICIPANTS_TRUST_PROXY") == "1",
 		MCP: mcpserver.HTTP(app, version, web.Local)}
 	needs, err := app.NeedsSetup(ctx)
@@ -215,6 +231,7 @@ func serve(ctx context.Context) error {
 	working, stopWork := context.WithCancel(ctx)
 	idle := make(chan struct{})
 	go func() { app.RunReminders(working); close(idle) }()
+	go app.RunUpdates(working)
 	// Let an email that is being sent finish, so that it is recorded as sent.
 	defer func() {
 		stopWork()
@@ -228,15 +245,18 @@ func serve(ctx context.Context) error {
 		// The Mac app holds the other end of stdin, which closes when the app ends.
 		go func() { io.Copy(io.Discard, os.Stdin); close(parent) }()
 	}
+	var why error
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
 	case <-parent:
+	case <-update:
+		why = errUpdate
 	}
 	stopping, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(stopping)
+	return errors.Join(why, srv.Shutdown(stopping))
 }
 
 // health is for container and service checks, where there may be no curl.

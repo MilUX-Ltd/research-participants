@@ -1,0 +1,15 @@
+{{define "main"}}{{$u := .D.U}}<p class="small"><a href="/settings">Settings</a></p><h1>Updates</h1>
+<p class="lede">You have version {{$u.Current}}.</p>
+{{if $u.Busy}}<div class="note" role="status"><p><strong>Fetching version {{$u.Latest}}.</strong> The app closes and opens again by itself when it is ready. Your data stays where it is.</p><p><a href="/updates">See how it is going</a></p></div>
+{{else if not .D.On}}<p>The app never looks for new versions, because that is switched off. Looking means contacting GitHub, which then sees this computer's network address. It sends nothing about you or your data.</p>
+<form method="post" action="/policy/controls"><input type="hidden" name="update_checks" value="on"><button>Let it look for new versions</button></form>
+<p>Or see the <a href="https://github.com/MilUX-Ltd/research-participants/releases">releases page</a> in your browser.</p>
+{{else}}{{with $u.Problem}}<div class="note bad" role="alert"><p>{{.}}</p></div>{{end}}
+{{if $u.Latest}}<h2>Version {{$u.Latest}} is out</h2>
+<p><a href="https://github.com/MilUX-Ltd/research-participants/releases/tag/v{{$u.Latest}}">See what has changed</a>, in your browser.</p>
+{{if $u.Blocked}}<div class="note"><p>{{$u.Blocked}}</p></div>{{else}}<p>The app closes and opens again, and you may need to sign in. Your data stays where it is. Finish anything you are typing first.</p>
+<form method="post" action="/updates/install"><button name="version" value="{{$u.Latest}}">Update to {{$u.Latest}}</button></form>{{end}}
+{{else if not $u.Checked.IsZero}}<p>This is the newest version.</p>{{end}}
+<form method="post" action="/updates/look"><button class="quiet">Look now</button></form>
+<p class="soft small">The app looks once a day while it is open. You can switch that off in <a href="/policy">Data and AI controls</a>.</p>{{end}}
+{{end}}

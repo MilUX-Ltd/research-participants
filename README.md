@@ -58,6 +58,7 @@ For government and defence research, read [the government and MOD guide](docs/go
 
 - [Install, back up and upgrade](docs/install.md)
 - [Data and AI controls](docs/controls.md)
+- [Releasing](docs/releasing.md)
 - [Other languages](docs/languages.md)
 - [AI assistants and agentic research](docs/ai.md)
 - [Government and MOD research](docs/government.md)

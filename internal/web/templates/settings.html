@@ -6,6 +6,7 @@
 <li class="card"><p><a href="/fields">Your own fields</a></p><p class="soft small">Anything else you need to record about people</p></li>
 <li class="card"><p><a href="/users">Team</a></p><p class="soft small">Administrators and researchers</p></li>
 <li class="card"><p><a href="/requests">Data requests</a></p><p class="soft small">People asking to see, correct or erase their data</p></li>
+{{if .D.Updates}}<li class="card"><p><a href="/updates">Updates</a></p><p class="soft small">Which version you have, and getting a newer one</p></li>{{end}}
 <li class="card"><p><a href="/audit">Audit log</a></p><p class="soft small">Who did what, and proof that the record is whole</p></li>{{end}}
 <li class="card"><p><a href="/account">Your account</a></p><p class="soft small">Password and AI assistant connections</p></li></ul>
 {{end}}

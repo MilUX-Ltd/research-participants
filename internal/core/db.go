@@ -15,6 +15,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/milux-ltd/research-participants/internal/lang"
+	"github.com/milux-ltd/research-participants/internal/update"
 )
 
 //go:embed migrations/*.sql
@@ -41,6 +42,7 @@ type App struct {
 	URL    string // public address, without a trailing slash
 	// Networked is true when other computers can reach this server.
 	Networked bool
+	Updater   *update.Updater // nil outside the Mac app
 	// Dir holds the database, and KeyFile what unlocks it.
 	Dir, KeyFile string
 }

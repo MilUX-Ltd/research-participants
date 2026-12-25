@@ -1,6 +1,6 @@
 # Threat model and known risks
 
-Written for 0.1.0, updated for 0.5.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
+Written for 0.1.0, updated for 0.6.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
 
 ## What we protect
 
@@ -44,6 +44,8 @@ Who the participants are, what they said, and the fact that they took part. For 
 | Spreadsheet formula in an export | Risky cells are prefixed | |
 | A study's rules are relaxed by its own team | A researcher chooses up to a limit an administrator sets; only an administrator changes rules, in person, and each change is in the audit log | AT-41 |
 | A relaxed study opens up someone who is also in a strict one | Settings for people limit every study; a "no" to AI and the longer rest hold everywhere | AT-25, AT-42 |
+| A false update replaces the Mac app | Installed only if newer, signed with the project's key and matching the signed hash; an administrator presses the button; the key is held outside the repository and only `main` can use it | AT-44 |
+| Looking for updates gives something away | Off under every preset; the request carries no version, account or data | AT-44 |
 | Vulnerable or unlisted dependency | Few of them; checked for known problems and listed with their licences on every change | CI, AT-40 |
 
 ## Known risks
@@ -61,4 +63,6 @@ Who the participants are, what they said, and the fact that they took part. For 
 | With `PARTICIPANTS_OIDC_TRUST_EMAIL` on, whoever controls addresses at the provider can claim an account that has not been used yet | Some providers do not say whether an address was checked. Off unless you set it |
 | Text in a language file or a translation may be wrong | The kit checks for gaps, not meaning. Have it read by someone fluent |
 | The names of your own fields and their choices are not encrypted | They describe the form, not a person. Do not put anything sensitive in them |
+| Whoever holds the update key and can publish a release can put a program on every Mac with updates on | True of any self-updating app. Keep the key as [Releasing](../releasing.md) says, or leave updates off |
+| Someone who controls the network can hide a new version | The app cannot tell "none" from "blocked". The page shows when it could not ask |
 | The Mac app is not notarised | [Issue 13](https://github.com/MilUX-Ltd/research-participants/issues/13). Check the download against its published hash |
