@@ -35,7 +35,7 @@ Names, contact details, notes, answers, signatures and messages are encrypted on
 
 **Linux, a virtual machine or Docker.** See [Install](docs/install.md).
 
-**From source**, with Go 1.26 or later:
+**From source**, with Go 1.27.5 or later:
 
 ```sh
 go run github.com/milux-ltd/research-participants/cmd/participants@latest
