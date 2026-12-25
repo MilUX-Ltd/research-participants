@@ -4,7 +4,7 @@ This project follows [semantic versioning](https://semver.org).
 
 ## 0.4.1 (25 December 2026)
 
-- The list of third-party software now includes the two libraries that came with single sign-on, with their licences and notice. Versions 0.3.0 and 0.4.0 left them out. Nothing else has changed.
+- The list of third-party software now includes the two libraries that came with single sign-on, with their licences and notice, and two that are only in the Mac version. Version 0.4.0 left them out. Nothing else has changed.
 
 ## 0.4.0 (25 December 2026)
 
