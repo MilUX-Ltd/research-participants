@@ -2,6 +2,18 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.5.0 (25 December 2026)
+
+- **Each study has its own rules.** You choose how strict a study is when you start it, and studies can differ. Set-up no longer asks.
+- People and panels are shared by every study, so they have their own settings. A new kit starts them at their strictest. No study can let AI see more of someone's own record than they allow.
+- **Researchers can choose how strict their new study is**, up to a limit that an administrator sets. Only an administrator can change a study's rules afterwards.
+- **Easier to get going.** The front page says what to do first, a new study asks only what it needs, and its page lists what is left to do with links to each step.
+- The kit now shows where its data and key file are kept.
+- When two studies ask for different rests between studies, the longer one counts.
+- Someone who has said no to AI stays hidden from assistants, even where a study does not ask for agreement.
+
+**When you upgrade**, every study keeps the rules it was working under. The limit for researchers starts at Government and MOD, so raise "How relaxed a researcher can make a new study" if they need more. "New studies start with AI allowed" is gone, because each study's level now says so. An assistant that creates a study starts it at the strictest level, closed to AI, until an administrator relaxes it.
+
 ## 0.4.1 (25 December 2026)
 
 - The list of third-party software now includes the two libraries that came with single sign-on, with their licences and notice, and two that are only in the Mac version. Version 0.4.0 left them out. Nothing else has changed.

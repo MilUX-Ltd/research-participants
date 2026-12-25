@@ -53,3 +53,9 @@ Answers can let someone join a panel at once. They can never decline them, becau
 ## 13. Your own fields live with the name
 
 A team can name a field anything, so the kit cannot know how sensitive it is. Values are kept in the same encrypted record as names. The cost is that an assistant can never use them, even with every other control open.
+
+## 14. Rules belong to the work
+
+How strict to be depends on the study, so each study holds its own rules and one kit can run defence and low-risk research together. Two things are not one study's to decide. The kit itself, such as sign-in, has one setting. So do the people and panels that every study shares: a study can close someone's record to AI but never open it further than that shared setting. Where two studies disagree about rest, the longer one counts, and a "no" to AI in one holds in all of them.
+
+Whoever starts a study chooses its level, up to a limit an administrator sets. Only an administrator changes it later, so a team cannot relax its own safeguards. This replaced one set of controls for the whole kit in 0.5.0.

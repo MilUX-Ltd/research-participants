@@ -463,20 +463,33 @@ func (a *App) IncentivesCSV(ctx context.Context, who Actor) (string, error) {
 	return toCSV(rows), a.Log(ctx, who, "incentive.export", "incentives", fmt.Sprintf("%d records", len(list)))
 }
 
-// restedOn says when someone who has taken part can be asked again, or "" if they can be now.
-func (a *App) restedOn(ctx context.Context, policy Policy, studyID, pid int64) (string, error) {
-	days := policy.Int("rest_days")
-	if days == 0 {
-		return "", nil
+// restedOn says when someone who has taken part can be asked again, or "" if they
+// can be now. The longer rest counts: the one asked for by the study they would
+// join, or by the one they took part in.
+func (a *App) restedOn(ctx context.Context, studyID, pid int64) (string, error) {
+	past, err := all[struct {
+		StudyID int64  `db:"study_id"`
+		Last    string `db:"last"`
+	}](ctx, a.DB, "SELECT study_id, max(starts_at) AS last FROM slots WHERE participant_id=? AND study_id<>? AND status='done' GROUP BY study_id", pid, studyID)
+	if err != nil || len(past) == 0 {
+		return "", err
 	}
-	last, err := one[SlotView](ctx, a.DB, "SELECT s.* FROM slots s WHERE s.participant_id=? AND s.study_id<>? AND s.status='done' ORDER BY s.starts_at DESC LIMIT 1", pid, studyID)
-	if errors.Is(err, ErrNotFound) {
-		return "", nil
-	}
+	here, err := a.StudyPolicy(ctx, studyID)
 	if err != nil {
 		return "", err
 	}
-	until := last.Start().AddDate(0, 0, days)
+	var until time.Time
+	for _, x := range past {
+		there, err := a.StudyPolicy(ctx, x.StudyID)
+		if err != nil {
+			return "", err
+		}
+		days := max(here.Int("rest_days"), there.Int("rest_days"))
+		last, _ := time.Parse(stamp, x.Last)
+		if t := last.AddDate(0, 0, days); days > 0 && t.After(until) {
+			until = t
+		}
+	}
 	if !until.After(time.Now()) {
 		return "", nil
 	}
@@ -496,10 +509,6 @@ func (a *App) AddPanel(ctx context.Context, who Actor, studyID, panelID int64) (
 	if s.Status == "closed" {
 		return 0, 0, UserErr("This study is closed")
 	}
-	policy, err := a.Policy(ctx)
-	if err != nil {
-		return 0, 0, err
-	}
 	_, members, err := a.Panel(ctx, who, panelID)
 	if errors.Is(err, ErrNotFound) {
 		return 0, 0, UserErr("Choose a panel")
@@ -509,7 +518,7 @@ func (a *App) AddPanel(ctx context.Context, who Actor, studyID, panelID int64) (
 	}
 	var ids []int64
 	for _, p := range members {
-		rest, err := a.restedOn(ctx, policy, studyID, p.ID)
+		rest, err := a.restedOn(ctx, studyID, p.ID)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -579,6 +588,7 @@ func (a *App) SetStages(ctx context.Context, who Actor, studyID int64, pids []in
 
 // CopyStudy starts a new draft with the same purpose, screener and consent form.
 // People, ethics and gatekeeper decisions belong to the original and stay there.
+// Its rules are kept too, unless they are looser than this person could choose.
 func (a *App) CopyStudy(ctx context.Context, who Actor, id int64) (int64, error) {
 	if who.Via == ViaMCP {
 		return 0, ErrForbidden
@@ -587,7 +597,7 @@ func (a *App) CopyStudy(ctx context.Context, who Actor, id int64) (int64, error)
 	if err != nil {
 		return 0, err
 	}
-	policy, err := a.Policy(ctx)
+	rules, err := a.copyRules(ctx, who, id)
 	if err != nil {
 		return 0, err
 	}
@@ -613,7 +623,10 @@ func (a *App) CopyStudy(ctx context.Context, who Actor, id int64) (int64, error)
 	var made int64
 	err = a.tx(ctx, func(tx *sql.Tx) error {
 		if made, err = insert(ctx, tx, "INSERT INTO studies(title,purpose,method,target,controller,lawful_basis,ai_allowed,screener_token,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-			clean("Copy of "+s.Title, 200), s.Purpose, s.Method, s.Target, s.Controller, s.LawfulBasis, policy.On("ai_new_studies"), NewToken(), now()); err != nil {
+			clean("Copy of "+s.Title, 200), s.Purpose, s.Method, s.Target, s.Controller, s.LawfulBasis, s.AIAllowed, NewToken(), now()); err != nil {
+			return err
+		}
+		if err := saveRules(ctx, tx, made, rules); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO study_members VALUES(?,?)", made, who.UserID); err != nil {
@@ -633,7 +646,7 @@ func (a *App) CopyStudy(ctx context.Context, who Actor, id int64) (int64, error)
 			if q.SurveyID.Valid {
 				q.SurveyID.Int64 = copied[q.SurveyID.Int64]
 			}
-			if q.Sensitive && !policy.On("sensitive_questions") {
+			if q.Sensitive && !rules.On("sensitive_questions") {
 				continue
 			}
 			if _, err := insert(ctx, tx, "INSERT INTO questions(study_id,label,kind,options,accept,required,sensitive,survey_id) VALUES(?,?,?,?,?,?,?,?)", made, q.Label, q.Kind, q.Options, q.Accept, q.Required, q.Sensitive, q.SurveyID); err != nil {

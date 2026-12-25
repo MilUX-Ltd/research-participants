@@ -355,11 +355,7 @@ type AISurvey struct {
 // ones or those of anyone who has not agreed to AI processing.
 func (a *App) AISurveys(ctx context.Context, who Actor, ref string) ([]AISurvey, Withheld, error) {
 	var w Withheld
-	p, err := a.aiPolicy(ctx, "ai_read_surveys")
-	if err != nil {
-		return nil, w, err
-	}
-	s, err := a.aiStudy(ctx, who, ref)
+	s, p, err := a.aiStudy(ctx, who, ref, "ai_read_surveys")
 	if err != nil {
 		return nil, w, err
 	}

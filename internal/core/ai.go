@@ -92,28 +92,68 @@ type Withheld struct {
 var errAIStudy = UserErr("There is no study with that reference that is open to assistants")
 var errAIPerson = UserErr("There is no participant with that reference that is available to assistants")
 
-// aiPolicy loads the policy and checks one read control. Pass "" for none.
+var errAIOff = UserErr("An administrator has switched this off for assistants")
+
+// aiPolicy loads the policy for people outside any study and checks one read
+// control. Pass "" for none.
 func (a *App) aiPolicy(ctx context.Context, key string) (Policy, error) {
 	p, err := a.Policy(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if !p.On("ai_enabled") || key != "" && !p.On(key) {
-		return nil, UserErr("An administrator has switched this off for assistants")
+		return nil, errAIOff
 	}
 	return p, nil
 }
 
-func (a *App) aiStudy(ctx context.Context, who Actor, ref string) (Study, error) {
+// aiStudy finds a study that is open to assistants, loads its rules, and checks
+// one of its read controls. Pass "" for none.
+func (a *App) aiStudy(ctx context.Context, who Actor, ref, key string) (Study, Policy, error) {
 	id, err := ParseRef("S", ref)
 	if err != nil {
-		return Study{}, err
+		return Study{}, nil, err
 	}
 	s, err := a.Study(ctx, who, id)
-	if errors.Is(err, ErrNotFound) || err == nil && !s.AIAllowed {
-		return Study{}, errAIStudy
+	if errors.Is(err, ErrNotFound) {
+		return Study{}, nil, errAIStudy
 	}
-	return s, err
+	if err != nil {
+		return Study{}, nil, err
+	}
+	p, err := a.StudyPolicy(ctx, id)
+	if err != nil {
+		return Study{}, nil, err
+	}
+	if !p.On("ai_enabled") {
+		return Study{}, nil, errAIOff
+	}
+	if !s.openToAI(p) {
+		return Study{}, nil, errAIStudy
+	}
+	if key != "" && !p.On(key) {
+		return Study{}, nil, errAIOff
+	}
+	return s, p, nil
+}
+
+// openToAI needs both the study's rules and its team to allow AI.
+func (s Study) openToAI(p Policy) bool { return s.AIAllowed && p.On("ai_in_study") }
+
+// aiStudies keeps the studies that are open to assistants, with their rules.
+func (a *App) aiStudies(ctx context.Context, list []Study) ([]Study, []Policy, error) {
+	var open []Study
+	var rules []Policy
+	for _, s := range list {
+		p, err := a.StudyPolicy(ctx, s.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if s.openToAI(p) {
+			open, rules = append(open, s), append(rules, p)
+		}
+	}
+	return open, rules, nil
 }
 
 // aiPeople returns the people in a study an assistant may know about, and how many it may not.
@@ -152,11 +192,13 @@ func (a *App) AIStudies(ctx context.Context, who Actor) ([]AIStudy, error) {
 		return nil, err
 	}
 	list, err := a.Studies(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	list, _, err = a.aiStudies(ctx, list)
 	out := []AIStudy{}
 	for _, s := range list {
-		if s.AIAllowed {
-			out = append(out, aiStudyView(s))
-		}
+		out = append(out, aiStudyView(s))
 	}
 	return out, err
 }
@@ -166,10 +208,7 @@ func aiStudyView(s Study) AIStudy {
 }
 
 func (a *App) AIStudy(ctx context.Context, who Actor, ref string) (AIStudy, error) {
-	if _, err := a.aiPolicy(ctx, ""); err != nil {
-		return AIStudy{}, err
-	}
-	s, err := a.aiStudy(ctx, who, ref)
+	s, _, err := a.aiStudy(ctx, who, ref, "")
 	if err != nil {
 		return AIStudy{}, err
 	}
@@ -234,21 +273,19 @@ func (a *App) AIParticipant(ctx context.Context, who Actor, ref string) (AIParti
 	}
 	v := aiView(p, x)
 	studies, err := a.ParticipantStudies(ctx, who, id)
+	if err != nil {
+		return v, err
+	}
+	studies, _, err = a.aiStudies(ctx, studies)
 	for _, s := range studies {
-		if s.AIAllowed {
-			v.Studies = append(v.Studies, s.Ref())
-		}
+		v.Studies = append(v.Studies, s.Ref())
 	}
 	return v, err
 }
 
 func (a *App) AIStudyPeople(ctx context.Context, who Actor, ref string) ([]AIPerson, Withheld, error) {
 	var w Withheld
-	p, err := a.aiPolicy(ctx, "ai_read_profile")
-	if err != nil {
-		return nil, w, err
-	}
-	s, err := a.aiStudy(ctx, who, ref)
+	s, p, err := a.aiStudy(ctx, who, ref, "ai_read_profile")
 	if err != nil {
 		return nil, w, err
 	}
@@ -273,11 +310,7 @@ func (a *App) AIStudyPeople(ctx context.Context, who Actor, ref string) ([]AIPer
 
 func (a *App) AIConsents(ctx context.Context, who Actor, ref string) ([]AIConsent, Withheld, error) {
 	var w Withheld
-	p, err := a.aiPolicy(ctx, "ai_read_consent")
-	if err != nil {
-		return nil, w, err
-	}
-	s, err := a.aiStudy(ctx, who, ref)
+	s, p, err := a.aiStudy(ctx, who, ref, "ai_read_consent")
 	if err != nil {
 		return nil, w, err
 	}
@@ -296,11 +329,7 @@ func (a *App) AIConsents(ctx context.Context, who Actor, ref string) ([]AIConsen
 }
 
 func (a *App) AISessions(ctx context.Context, who Actor, ref string) ([]AISession, error) {
-	p, err := a.aiPolicy(ctx, "ai_read_sessions")
-	if err != nil {
-		return nil, err
-	}
-	s, err := a.aiStudy(ctx, who, ref)
+	s, p, err := a.aiStudy(ctx, who, ref, "ai_read_sessions")
 	if err != nil {
 		return nil, err
 	}
@@ -325,11 +354,7 @@ func (a *App) AISessions(ctx context.Context, who Actor, ref string) ([]AISessio
 }
 
 func (a *App) AIIncentives(ctx context.Context, who Actor, ref string) ([]AIIncentive, error) {
-	p, err := a.aiPolicy(ctx, "ai_read_incentives")
-	if err != nil {
-		return nil, err
-	}
-	s, err := a.aiStudy(ctx, who, ref)
+	s, p, err := a.aiStudy(ctx, who, ref, "ai_read_incentives")
 	if err != nil {
 		return nil, err
 	}
@@ -348,11 +373,7 @@ func (a *App) AIIncentives(ctx context.Context, who Actor, ref string) ([]AIInce
 }
 
 func (a *App) AIMessages(ctx context.Context, who Actor, ref string) ([]AIMessage, error) {
-	p, err := a.aiPolicy(ctx, "ai_read_messages")
-	if err != nil {
-		return nil, err
-	}
-	s, err := a.aiStudy(ctx, who, ref)
+	s, p, err := a.aiStudy(ctx, who, ref, "ai_read_messages")
 	if err != nil {
 		return nil, err
 	}
@@ -402,14 +423,8 @@ func (a *App) ResearchPack(ctx context.Context, who Actor, ref string) ([]File, 
 	var err error
 	ai := who.Via == ViaMCP
 	if ai {
-		if policy, err = a.aiPolicy(ctx, "ai_read_profile"); err != nil {
-			return nil, err
-		}
-		s, err = a.aiStudy(ctx, who, ref)
+		s, policy, err = a.aiStudy(ctx, who, ref, "ai_read_profile")
 	} else {
-		if policy, err = a.Policy(ctx); err != nil {
-			return nil, err
-		}
 		var id int64
 		if id, err = ParseRef("S", ref); err != nil {
 			return nil, err
@@ -437,8 +452,7 @@ func (a *App) ResearchPack(ctx context.Context, who Actor, ref string) ([]File, 
 	left := 0
 	included := map[int64]bool{}
 	for _, x := range people {
-		visible := x.AIVisible(policy)
-		if x.Status == "erased" || ai && !visible {
+		if x.Status == "erased" || ai && !x.AIVisible(policy) {
 			left++
 			continue
 		}
@@ -550,7 +564,9 @@ type change struct {
 }
 
 var changes = map[string]change{
-	"create_study": {"ai_write_studies", func(x ChangeArgs) string { return "Create a study called \"" + x.Title + "\"" },
+	"create_study": {"ai_write_studies", func(x ChangeArgs) string {
+		return "Create a study called \"" + x.Title + "\", with the strictest rules"
+	},
 		func(ctx context.Context, a *App, who Actor, x ChangeArgs, _ int64, _ []int64) error {
 			_, err := a.CreateStudy(ctx, who, Study{Title: x.Title, Purpose: x.Purpose, Method: x.Method, Target: x.Target, AskedBy: x.askedBy})
 			return err
@@ -597,8 +613,22 @@ var changes = map[string]change{
 		}},
 }
 
-// ChangeLevel says how policy treats an action: off, approve or allow.
+// ChangeLevel says how the rules outside studies treat an action: off, approve or allow.
 func ChangeLevel(p Policy, action string) string { return p.Get(changes[action].control) }
+
+// AIRules lists the rules of each study open to an actor's assistants, by reference.
+func (a *App) AIRules(ctx context.Context, who Actor) (map[string]Policy, error) {
+	list, err := a.Studies(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	list, rules, err := a.aiStudies(ctx, list)
+	out := map[string]Policy{}
+	for i, s := range list {
+		out[s.Ref()] = rules[i]
+	}
+	return out, err
+}
 
 // parse turns references into ids, without checking access.
 func (x ChangeArgs) parse(action string) (studyID int64, pids []int64, err error) {
@@ -634,22 +664,25 @@ func (a *App) Suggest(ctx context.Context, who Actor, action string, x ChangeArg
 	if !ok || who.Via != ViaMCP {
 		return "", ErrForbidden
 	}
-	p, err := a.aiPolicy(ctx, "")
+	outside, err := a.aiPolicy(ctx, "")
 	if err != nil {
 		return "", err
-	}
-	level := p.Get(c.control)
-	if level == Off {
-		return "", UserErr("An administrator has switched this off for assistants")
 	}
 	studyID, pids, err := x.parse(action)
 	if err != nil {
 		return "", err
 	}
+	p := outside
 	if action != "create_study" {
-		if _, err := a.aiStudy(ctx, who, x.Study); err != nil {
+		if _, p, err = a.aiStudy(ctx, who, x.Study, ""); err != nil {
 			return "", err
 		}
+	}
+	level := p.Get(c.control)
+	if level == Off {
+		return "", errAIOff
+	}
+	if action != "create_study" {
 		seen, _, _, err := a.aiPeople(ctx, who, p, studyID)
 		if err != nil {
 			return "", err
@@ -662,7 +695,7 @@ func (a *App) Suggest(ctx context.Context, who Actor, action string, x ChangeArg
 				return "", errAIPerson
 			}
 			v, err := a.Participant(ctx, who, id)
-			if errors.Is(err, ErrNotFound) || err == nil && !(Person{Participant: v}).AIVisible(p) {
+			if errors.Is(err, ErrNotFound) || err == nil && !(Person{Participant: v}).AIVisible(outside) {
 				return "", errAIPerson
 			}
 			if err != nil {

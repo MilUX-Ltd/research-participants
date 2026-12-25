@@ -63,11 +63,10 @@ func (u User) Actor(via string) Actor {
 	return Actor{UserID: u.ID, Name: u.Name, Role: u.Role, Via: via}
 }
 
+// Policy returns the controls for the kit itself, and for people and panels. A
+// study's come from StudyPolicy; asked for here, they read as their strictest.
 func (a *App) Policy(ctx context.Context) (Policy, error) {
-	rows, err := all[struct {
-		Key   string `db:"key"`
-		Value string `db:"value"`
-	}](ctx, a.DB, "SELECT key, CAST(value AS TEXT) AS value FROM settings WHERE key LIKE 'policy.%'")
+	rows, err := all[keyValue](ctx, a.DB, "SELECT key, CAST(value AS TEXT) AS value FROM settings WHERE key LIKE 'policy.%'")
 	p := Policy{}
 	for _, r := range rows {
 		p[strings.TrimPrefix(r.Key, "policy.")] = r.Value
@@ -84,14 +83,8 @@ func (a *App) SetPolicy(ctx context.Context, who Actor, changes Policy) error {
 	if err != nil {
 		return err
 	}
-	for k, v := range changes {
-		c := control(k)
-		if c == nil {
-			return UserErr("There is no setting called " + k)
-		}
-		if err := c.Check(v); err != nil {
-			return err
-		}
+	if err := checkChanges(changes, Kit|Outside); err != nil {
+		return err
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		for _, c := range Controls {
@@ -115,12 +108,9 @@ func (a *App) NeedsSetup(ctx context.Context) (bool, error) {
 	return n == 0, err
 }
 
-// Setup creates the first administrator and applies a preset. It works once.
-func (a *App) Setup(ctx context.Context, name, email, password, preset string) (User, error) {
-	policy := PresetPolicy(preset)
-	if policy == nil {
-		return User{}, UserErr("Choose a starting point")
-	}
+// Setup creates the first administrator. It works once. Every control starts at
+// its government value until someone changes it.
+func (a *App) Setup(ctx context.Context, name, email, password string) (User, error) {
 	var id int64
 	err := a.tx(ctx, func(tx *sql.Tx) error {
 		n, err := count(ctx, tx, "SELECT count(*) AS n FROM users")
@@ -136,11 +126,7 @@ func (a *App) Setup(ctx context.Context, name, email, password, preset string) (
 	if err != nil {
 		return User{}, err
 	}
-	u, err := a.User(ctx, id)
-	if err != nil {
-		return u, err
-	}
-	return u, a.SetPolicy(ctx, u.Actor(ViaWeb), policy)
+	return a.User(ctx, id)
 }
 
 func validEmail(s string) (string, bool) {

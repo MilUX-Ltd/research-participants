@@ -1,14 +1,15 @@
 # Government and MOD research
 
-The government preset is a strict place to start. This page says what it does, how it lines up with published guidance, and what it leaves to you. It is not legal, ethics or security advice.
+The Government and MOD setting is the strictest. You choose it for each study, and a new kit uses it for everything outside a study too. This page says what it does, how it lines up with published guidance, and what it leaves to you. It is not legal, ethics or security advice.
 
-## What the preset does
+## What it does
 
-- No AI assistant can connect.
+- No AI assistant can connect to the kit, or see the study.
 - No public web forms and no email. You fill in screeners and consent with the participant, and send messages from your own system.
 - A study cannot recruit until it has a purpose, a lawful basis, an ethics decision with its reference, a gatekeeper and a published consent form.
 - Sensitive questions are off.
 - An administrator approves each incentive.
+- Researchers can only start studies at this level. An administrator can let them go further, and only an administrator can change a study's rules.
 - Researchers see only their own studies, and cannot export identifiable data.
 - Someone who has just taken part rests for 30 days before another study.
 - A reminder is prepared before each session, for someone to send.
@@ -45,7 +46,7 @@ Use your department's own consent form and participant information. The starting
 Agree it with your data protection and security leads first, and settle where the model runs. Then:
 
 1. Add an AI statement to the consent form.
-2. Turn on "Allow AI assistants to connect". Leave "Only assistants on this computer" on, and leave changes on "Needs approval".
-3. Turn AI on for the studies that need it. Each study has its own switch, and it starts off.
+2. In Data and AI controls, turn on "Allow AI assistants to connect". Leave "Only assistants on this computer" on.
+3. Open the rules of each study that needs it and turn on "Allow AI on the study". Leave changes on "Needs approval". Other studies stay closed.
 
 Read [AI assistants and agentic research](ai.md) for what an assistant can then see.

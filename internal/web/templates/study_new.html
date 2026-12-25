@@ -1,5 +1,9 @@
 {{define "main"}}<h1>Start a study</h1>
 <form method="post" action="/studies">
-{{template "study-fields" (map "Title" (.F "title" "") "Purpose" (.F "purpose" "") "Method" (.F "method" "") "Target" (.F "target" "") "Bases" .D.Bases "Basis" (.F "lawful_basis" ""))}}
+{{template "field" (map "Name" "title" "Label" "Title" "Value" (.F "title" "") "Need" true)}}
+{{template "area" (map "Name" "purpose" "Label" "Purpose" "Help" "What you want to learn, in plain words. Participants see this. You can add it later." "Value" (.F "purpose" ""))}}
+<fieldset class="field"><legend>How strict should this study be?<span class="help">This sets what must be recorded, what can be shared and what AI can do, in this study only. {{if .Admin}}You can change it later.{{else}}Only an administrator can change it later.{{end}}</span></legend>
+{{template "levels" (map "Name" "level" "Value" (.F "level" "government") "Presets" .D.Levels)}}</fieldset>
+{{if and (not .Admin) (lt (len .D.Levels) 3)}}<p class="soft small">If the study needs a more relaxed setting, ask an administrator.</p>{{end}}
 <button>Start the study</button></form>
 {{end}}

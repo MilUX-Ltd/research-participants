@@ -84,6 +84,14 @@
 
 {{define "panel-answers"}}{{if .Answers}}<dl>{{range .Answers}}<dt>{{.Question}}</dt><dd>{{range $i, $v := .Values}}{{if $i}}; {{end}}{{$v}}{{else}}<span class="soft">Not answered</span>{{end}}</dd>{{end}}</dl>{{end}}{{end}}
 
+{{define "levels"}}{{$n := .Name}}{{$v := .Value}}{{range .Presets}}<label class="tick"><input type="radio" name="{{$n}}" value="{{.Key}}"{{if eq .Key $v}} checked{{end}}><span><strong>{{.Label}}</strong><span class="help">{{.Help}}</span></span></label>{{end}}{{end}}
+
+{{define "level"}}{{if eq . "government"}}Government and MOD{{else if eq . "custom"}}Your own mix{{else}}{{words .}}{{end}}{{end}}
+
+{{define "controls"}}{{$mail := .Mail}}{{range .Sections}}<h3>{{.Name}}</h3>
+{{range .Controls}}{{$v := .Value}}<div class="control"><div><label for="{{.Key}}">{{.Label}}</label><span class="help" id="{{.Key}}-help">{{.Help}}{{if and (eq .Key "outbound_email") (not $mail)}} No mail server is configured, so nothing is sent.{{end}}</span></div>
+{{if .Options}}<select id="{{.Key}}" name="{{.Key}}" aria-describedby="{{.Key}}-help">{{range .Options}}<option value="{{.}}"{{if eq . $v}} selected{{end}}>{{choice .}}</option>{{end}}</select>{{else}}<input id="{{.Key}}" name="{{.Key}}" type="number" min="{{.Min}}" max="{{.Max}}" value="{{$v}}" aria-describedby="{{.Key}}-help">{{end}}</div>{{end}}{{end}}{{end}}
+
 {{define "study-list"}}{{if .}}<ul class="cards">{{range .}}<li class="card"><p><a href="/studies/{{.ID}}">{{.Title}}</a></p>
 <p class="row small">{{template "tag" .Status}}<span class="mono soft">{{.Ref}}</span></p>
 <p class="small soft">{{.TookPart}}{{if .Target}} of {{.Target}}{{end}} took part. {{.People}} added.</p></li>{{end}}</ul>

@@ -68,8 +68,8 @@ func TestContactLog(t *testing.T) {
 func TestRestBetweenStudies(t *testing.T) {
 	s := start(t)
 	b := s.admin("permissive")
-	b.post("/policy/controls", "rest_days", "60").ok()
 	first, second := b.readyStudy("First"), b.readyStudy("Second")
+	b.rules(first, "rest_days", "60").ok() // the strict study's rule holds in the other
 	b.participant("name", "Bea Busy", "ai_ok", "yes")
 	b.post(first+"/people", "participant", "P-0001").ok()
 	b.post(first+"/sessions", "starts", today(-3)+"T10:00", "minutes", "30").ok()

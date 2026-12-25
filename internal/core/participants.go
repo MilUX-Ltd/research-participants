@@ -110,7 +110,7 @@ func (a *App) openIdentity(p *Participant) error {
 func nullable(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
 
 // addParticipant returns the existing record's id, with created false, when the email is known.
-func (a *App) addParticipant(ctx context.Context, tx *sql.Tx, who Actor, in ParticipantInput) (id int64, created bool, err error) {
+func (a *App) addParticipant(ctx context.Context, tx *sql.Tx, who Actor, rules Policy, in ParticipantInput) (id int64, created bool, err error) {
 	if err := in.clean(); err != nil {
 		return 0, false, err
 	}
@@ -127,12 +127,8 @@ func (a *App) addParticipant(ctx context.Context, tx *sql.Tx, who Actor, in Part
 			return 0, false, err
 		}
 	}
-	p, err := a.Policy(ctx)
-	if err != nil {
-		return 0, false, err
-	}
 	id, err = insert(ctx, tx, "INSERT INTO participants(email_index,role,affiliation,region,tags,ai_ok,source,created_at,review_at) VALUES(?,?,?,?,?,?,?,?,?)",
-		nullable(idx), in.Role, in.Affiliation, in.Region, in.Tags, in.AIOk, in.Source, now(), monthsFrom(time.Now(), p.Int("retention_months")))
+		nullable(idx), in.Role, in.Affiliation, in.Region, in.Tags, in.AIOk, in.Source, now(), monthsFrom(time.Now(), rules.Int("retention_months")))
 	if err != nil {
 		return 0, false, err
 	}
@@ -159,7 +155,7 @@ func (a *App) CreateParticipant(ctx context.Context, who Actor, in ParticipantIn
 	err = a.tx(ctx, func(tx *sql.Tx) error {
 		var created bool
 		var err error
-		id, created, err = a.addParticipant(ctx, tx, who, in)
+		id, created, err = a.addParticipant(ctx, tx, who, p, in)
 		if err == nil && !created {
 			return UserErr(fmt.Sprintf("%s already has that email address", ParticipantRef(id)))
 		}
@@ -491,6 +487,10 @@ func (a *App) Import(ctx context.Context, who Actor, r io.Reader) (added, known 
 	if err != nil {
 		return 0, 0, err
 	}
+	policy, err := a.Policy(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
 	err = a.tx(ctx, func(tx *sql.Tx) error {
 		for line := 2; ; line++ {
 			rec, err := c.Read()
@@ -510,7 +510,7 @@ func (a *App) Import(ctx context.Context, who Actor, r io.Reader) (added, known 
 			for _, f := range own {
 				fields[f.Label] = get(columnName(f.Label))
 			}
-			_, created, err := a.addParticipant(ctx, tx, who, ParticipantInput{
+			_, created, err := a.addParticipant(ctx, tx, who, policy, ParticipantInput{
 				Identity: Identity{Fields: fields, Name: get("name"), Email: get("email"), Phone: get("phone"), AccessNeeds: get("access_needs"), Notes: get("notes")},
 				Role:     get("role"), Affiliation: get("affiliation"), Region: get("region"), Tags: get("tags"),
 				AIOk: strings.ToLower(strings.TrimSpace(get("ai_processing"))), Source: "CSV import",

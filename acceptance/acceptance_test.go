@@ -12,13 +12,13 @@ import (
 )
 
 // AT-01: a new install takes an administrator from nothing to a working kit,
-// starts on the strict preset, and setup cannot be run twice.
+// starts strict, and setup cannot be run twice.
 func TestSetup(t *testing.T) {
 	s := start(t)
 	b := s.browser()
-	b.get("/").ok().has("Set up", "Government and MOD")
+	b.get("/").ok().has("Set up").lacks("Government and MOD")
 	s.admin("government").get("/policy").ok().has("Government and MOD")
-	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password, "preset", "permissive")
+	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password)
 	b.post("/login", "email", "eve@example.org", "password", password).has("Sign in")
 }
 
@@ -85,7 +85,7 @@ func TestResearcherSeesOnlyTheirStudies(t *testing.T) {
 	rae.post(seen + "/erase").wants(403)
 }
 
-// AT-05: under the government preset, recruitment waits for ethics, gatekeeper and consent.
+// AT-05: under the government rules, recruitment waits for ethics, gatekeeper and consent.
 func TestRecruitmentGates(t *testing.T) {
 	s := start(t)
 	b := s.admin("government")
@@ -134,7 +134,7 @@ func TestPublicFormsOff(t *testing.T) {
 	study := b.readyStudy("Closed")
 	screen := b.get(study + "/screener").find(`(http://[^"<\s]+/screen/[A-Za-z0-9_-]+)`)
 	s.browser().get(screen).ok()
-	b.post("/policy", "preset", "government").ok()
+	b.post(study+"/rules", "level", "government").ok()
 	s.browser().get(screen).wants(404)
 }
 
@@ -328,7 +328,7 @@ func TestRestartBackupAndKey(t *testing.T) {
 func TestSetupCodeOnNetwork(t *testing.T) {
 	s := start(t, "PARTICIPANTS_URL=https://research.example.org")
 	b := s.browser()
-	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password, "preset", "government").wants(422).has("setup code")
+	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password).wants(422).has("setup code")
 	if !strings.Contains(s.logs.String(), "setup code") {
 		t.Error("the setup code is not in the log")
 	}

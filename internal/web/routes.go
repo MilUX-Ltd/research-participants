@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,14 +34,14 @@ func (s *Server) routes(mux *http.ServeMux) {
 			http.Redirect(c.w, c.r, "/login", http.StatusSeeOther)
 			return "", "", nil, nil
 		}
-		return "setup", "Set up", data{"Presets": core.Presets, "NeedCode": s.SetupCode != ""}, err
+		return "setup", "Set up", data{"NeedCode": s.SetupCode != ""}, err
 	}
 	public("/setup", setup)
 	publicAction("/setup", func(c *ctx) (string, error) {
 		if s.SetupCode != "" && c.form("code") != s.SetupCode {
 			return "", core.UserErr("Enter the setup code. It is in this server's log.")
 		}
-		if _, err := a.Setup(c, c.form("name"), c.form("email"), c.form("password"), c.form("preset")); err != nil {
+		if _, err := a.Setup(c, c.form("name"), c.form("email"), c.form("password")); err != nil {
 			return "", err
 		}
 		token, err := a.SignIn(c, c.form("email"), c.form("password"))
@@ -171,6 +172,14 @@ func (s *Server) routes(mux *http.ServeMux) {
 		}
 		if d["Panels"], err = a.PanelsWaiting(c, c.who); err != nil {
 			return "", "", nil, err
+		}
+		if c.who.Admin() {
+			studies, people, err := a.Started(c)
+			if err != nil {
+				return "", "", nil, err
+			}
+			d["HasStudies"], d["HasPeople"], d["GetStarted"] = studies, people, !studies || !people
+			d["Dir"], d["KeyFile"], d["KeyInside"] = a.Dir, a.KeyFile, filepath.Dir(a.KeyFile) == a.Dir
 		}
 		return "home", "Home", d, nil
 	})
@@ -428,6 +437,44 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 	}, news)
 }
 
+// controlSection is one heading on a page of controls, with what each is set to.
+type controlSection struct {
+	Name     string
+	Controls []controlValue
+}
+
+type controlValue struct {
+	core.Control
+	Value string
+}
+
+func controlSections(p core.Policy, where core.Where) []controlSection {
+	var out []controlSection
+	for _, name := range core.Groups {
+		s := controlSection{Name: name}
+		for _, x := range core.Controls {
+			if x.Group == name && x.Where&where != 0 {
+				s.Controls = append(s.Controls, controlValue{x, p.Get(x.Key)})
+			}
+		}
+		if len(s.Controls) > 0 {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// controlsGiven reads the controls that a form sent.
+func controlsGiven(c *ctx) core.Policy {
+	p := core.Policy{}
+	for _, x := range core.Controls {
+		if c.r.PostForm.Has(x.Key) {
+			p[x.Key] = strings.TrimSpace(c.form(x.Key))
+		}
+	}
+	return p
+}
+
 func download(c *ctx, kind, name, body string) {
 	c.w.Header().Set("Content-Type", kind)
 	c.w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
@@ -444,6 +491,10 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 			if err != nil {
 				return "", "", nil, err
 			}
+			// The study's own rules decide what its pages offer.
+			if c.policy, err = a.StudyPolicy(c, st.ID); err != nil {
+				return "", "", nil, err
+			}
 			d := data{"S": st, "Tab": name}
 			if err := fill(c, st, d); err != nil {
 				return "", "", nil, err
@@ -457,11 +508,12 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		return "studies", "Studies", data{"List": list}, err
 	})
 	newPage := func(c *ctx) (string, string, data, error) {
-		return "study_new", "Start a study", data{"Bases": core.LawfulBases()}, nil
+		levels, err := a.StudyLevels(c, c.who)
+		return "study_new", "Start a study", data{"Levels": levels}, err
 	}
 	page("/studies/new", newPage)
 	read := func(c *ctx) core.Study {
-		return core.Study{ID: c.id("id"), Title: c.form("title"), Purpose: c.form("purpose"), Method: c.form("method"), Target: c.num("target"), Controller: c.form("controller"),
+		return core.Study{ID: c.id("id"), Title: c.form("title"), Purpose: c.form("purpose"), Method: c.form("method"), Target: c.num("target"), Level: c.form("level"), Controller: c.form("controller"),
 			LawfulBasis: c.form("lawful_basis"), EthicsStatus: c.form("ethics_status"), EthicsRef: c.form("ethics_ref"), Gatekeeper: c.form("gatekeeper")}
 	}
 	action("/studies", func(c *ctx) (string, error) {
@@ -470,9 +522,12 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 	}, newPage)
 
 	overview := tab("overview", func(c *ctx, st core.Study, d data) (err error) {
-		if d["Gaps"], err = a.Gaps(c, st); err != nil {
+		steps, err := a.Steps(c, st)
+		if err != nil {
 			return err
 		}
+		d["Steps"], d["Ready"] = steps, !slices.ContainsFunc(steps, func(x core.Step) bool { return !x.Done && !x.Optional })
+		d["Level"] = c.policy.PresetName(core.InStudy)
 		d["Members"], d["Others"], err = a.Team(c, c.who, st.ID)
 		return err
 	})
@@ -482,6 +537,23 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 	action("/studies/{id}/edit", func(c *ctx) (string, error) {
 		return at(c, "?done=saved"), a.UpdateStudy(c, c.who, read(c))
 	}, edit)
+	rules := tab("rules", func(c *ctx, st core.Study, d data) error {
+		own, err := a.StudyRules(c, st.ID)
+		d["Rules"] = controlSections(own, core.InStudy)
+		d["Presets"], d["Current"], d["Mail"] = core.Presets, own.PresetName(core.InStudy), a.Mailer != nil
+		return err
+	})
+	page("/studies/{id}/rules", rules)
+	action("/studies/{id}/rules", func(c *ctx) (string, error) {
+		p := core.PresetPolicy(c.form("level"), core.InStudy)
+		if p == nil {
+			return "", core.UserErr("Choose how strict the study should be")
+		}
+		return at(c, "/rules?done=saved"), a.SetStudyRules(c, c.who, c.id("id"), p)
+	}, rules)
+	action("/studies/{id}/rules/controls", func(c *ctx) (string, error) {
+		return at(c, "/rules?done=saved"), a.SetStudyRules(c, c.who, c.id("id"), controlsGiven(c))
+	}, rules)
 	action("/studies/{id}/status", func(c *ctx) (string, error) {
 		return at(c, "?done=saved"), a.SetStudyStatus(c, c.who, c.id("id"), c.form("status"))
 	}, overview)
@@ -1253,30 +1325,19 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 		}
 	}
 	policy := admin(func(c *ctx) (string, string, data, error) {
-		groups := make([][]core.Control, len(core.Groups))
-		for _, x := range core.Controls {
-			i := slices.Index(core.Groups, x.Group)
-			groups[i] = append(groups[i], x)
-		}
-		return "policy", "Data and AI controls", data{"Groups": groups, "Names": core.Groups, "Presets": core.Presets, "Current": c.policy.PresetName(),
-			"Mail": a.Mailer != nil, "Networked": a.Networked}, nil
+		return "policy", "Data and AI controls", data{"Kit": controlSections(c.policy, core.Kit), "Outside": controlSections(c.policy, core.Outside),
+			"Presets": core.Presets, "Current": c.policy.PresetName(core.Kit | core.Outside), "Mail": a.Mailer != nil}, nil
 	})
 	page("/policy", policy)
 	action("/policy", func(c *ctx) (string, error) {
-		p := core.PresetPolicy(c.form("preset"))
+		p := core.PresetPolicy(c.form("preset"), core.Kit|core.Outside)
 		if p == nil {
 			return "", core.UserErr("Choose a starting point")
 		}
 		return "/policy?done=saved", a.SetPolicy(c, c.who, p)
 	}, policy)
 	action("/policy/controls", func(c *ctx) (string, error) {
-		p := core.Policy{}
-		for _, x := range core.Controls {
-			if c.r.PostForm.Has(x.Key) {
-				p[x.Key] = strings.TrimSpace(c.form(x.Key))
-			}
-		}
-		return "/policy?done=saved", a.SetPolicy(c, c.who, p)
+		return "/policy?done=saved", a.SetPolicy(c, c.who, controlsGiven(c))
 	}, policy)
 
 	users := admin(func(c *ctx) (string, string, data, error) {
@@ -1353,7 +1414,7 @@ func (s *Server) recordRoutes(page func(string, pageFunc), action func(string, a
 	templates := func(c *ctx) (string, string, data, error) {
 		list, err := a.Templates(c)
 		return "templates", "Message wording", data{"List": list, "Placeholders": strings.Join(core.Placeholders, ", "), "Langs": a.Langs.Others(),
-			"HasReminder": c.policy.Get("reminders") == core.Off || slices.ContainsFunc(list, func(t core.Template) bool { return t.Reminder && t.Lang == "en" })}, err
+			"HasReminder": slices.ContainsFunc(list, func(t core.Template) bool { return t.Reminder && t.Lang == "en" })}, err
 	}
 	page("/templates", templates)
 	read := func(c *ctx) core.Template {

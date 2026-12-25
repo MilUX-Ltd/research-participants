@@ -1,6 +1,6 @@
 # AI assistants and agentic research
 
-The kit has a connector for assistants that speak the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). It is off under the government preset.
+The kit has a connector for assistants that speak the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). It is off until an administrator turns it on, and each study's own rules then decide whether AI is allowed there.
 
 ## What an assistant can never do
 
@@ -15,7 +15,11 @@ These hold whatever the controls say:
 - export or erase someone
 - see or do more than the person whose token it holds
 
-Everything else follows the [data and AI controls](controls.md). They are checked on every call, so a change takes effect at once. Each call is recorded in the audit log against the assistant's name.
+Everything else follows the [data and AI controls](controls.md). Each study has its own, so what an assistant can do in one may be refused in another. They are checked on every call, so a change takes effect at once. Each call is recorded in the audit log against the assistant's name.
+
+## A study can only close things further
+
+Someone can be in a strict study and a relaxed one. So the settings for people and panels are a limit for every study: if they keep profiles, contact details or notes from AI, no study can open them.
 
 ## Who an assistant can see
 
@@ -26,6 +30,8 @@ With "Hide anyone who has not agreed to AI processing" on, someone is visible on
 3. Any later "no", in this study or anywhere else, beats an earlier "yes".
 4. Someone who was never asked is hidden.
 
+With it off, people who were never asked can be seen. Anyone whose latest answer is "no" stays hidden.
+
 The assistant is told how many people were left out, so that it can say so.
 
 Participant numbers are pseudonyms, and pseudonymised data is still personal data. In a small group a role and a region can identify someone. Keep profile fields general.
@@ -33,8 +39,9 @@ Participant numbers are pseudonyms, and pseudonymised data is still personal dat
 ## Connect one
 
 1. In Data and AI controls, allow AI assistants to connect.
-2. In Settings, Your account, connect an assistant. Copy the token; it is shown once.
-3. Give the assistant the address and token. For Claude Code:
+2. Start a study as Standard or Permissive, or open an existing study's rules and turn on "Allow AI on the study".
+3. In Settings, Your account, connect an assistant. Copy the token; it is shown once.
+4. Give the assistant the address and token. For Claude Code:
 
 ```sh
 claude mcp add --transport http participants http://127.0.0.1:8321/mcp --header "Authorization: Bearer rp_…"
@@ -48,7 +55,7 @@ Assistants that start a program themselves can run `participants mcp`, with `PAR
 
 | Tool | What it does | Control |
 | --- | --- | --- |
-| `list_studies`, `get_study` | Studies open to AI | `ai_enabled` and the study's own switch |
+| `list_studies`, `get_study` | Studies open to AI | `ai_enabled`, the study's `ai_in_study` rule and its team's switch |
 | `list_participants`, `get_participant` | Profiles by number | `ai_read_profile` |
 | `list_study_people` | Stage, screener outcome, consent and answers | `ai_read_profile`, `ai_read_screener`, `ai_read_consent` |
 | `consent_register` | Who agreed to what | `ai_read_consent` |
@@ -58,11 +65,14 @@ Assistants that start a program themselves can run `participants mcp`, with `PAR
 | `survey_answers` | Surveys and diary entries by number, without sensitive answers | `ai_read_surveys` |
 | `research_pack` | Files to start a research folder from | `ai_read_profile` |
 | `list_suggestions`, `describe_policy` | Its own suggestions, and the controls in force | `ai_enabled` |
-| `create_study`, `add_screener_question` | | `ai_write_studies` |
+| `create_study` | Starts with the strictest rules, so a person must relax them before an assistant can work on it | `ai_write_studies` |
+| `add_screener_question` | | `ai_write_studies` |
 | `add_person`, `set_stage` | | `ai_write_recruitment` |
 | `create_session`, `book_session` | | `ai_write_sessions` |
 | `draft_message` | Drafts only | `ai_write_messages` |
 | `add_incentive` | Records it as due | `ai_write_incentives` |
+
+Tools about a study are always listed. If that study's rules refuse one, the assistant is told so.
 
 A control set to "Needs approval" turns each change into a suggestion, which a person approves or turns down on the Suggestions page.
 

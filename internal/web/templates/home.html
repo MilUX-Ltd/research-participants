@@ -1,4 +1,11 @@
 {{define "main"}}<div class="head"><h1>Your studies</h1><a class="button" href="/studies/new">Start a study</a></div>
+{{if .D.GetStarted}}<section class="card start" aria-labelledby="start"><h2 id="start">Get started</h2>
+<ol class="steps">
+<li class="{{if .D.HasStudies}}done{{end}}"><a href="/studies/new">Start your first study</a>{{if .D.HasStudies}} <span class="tag good">Done</span>{{end}}<span class="help">You choose how strict each study is when you start it.</span></li>
+<li class="{{if .D.HasPeople}}done{{end}}"><a href="/participants/new">Add someone</a> or <a href="/participants/import">import a spreadsheet</a>{{if .D.HasPeople}} <span class="tag good">Done</span>{{end}}<span class="help">Everyone goes on one list, and you pick from it for each study.</span></li>
+<li>Keep a copy of the key file somewhere safe<span class="help">Names and contact details cannot be read without <span class="mono">{{.D.KeyFile}}</span>. Keep the copy apart from your backups{{if .D.KeyInside}} of <span class="mono">{{.D.Dir}}</span>{{end}}.</span></li>
+<li>If you need to, <a href="/users">add your team</a>, or check the <a href="/policy">controls for people and AI</a><span class="help">These start at their strictest, with AI off.</span></li>
+</ol></section>{{end}}
 {{if or .Waiting .D.Panels .D.Reminders .D.Due .D.Requests .D.Files}}<div class="note">{{if .Waiting}}<p><a href="/proposals">{{.Waiting}} AI suggestion{{if ne .Waiting 1}}s{{end}} waiting for a decision</a></p>{{end}}{{range .D.Panels}}<p><a href="/panels/{{.ID}}#waiting">{{.Waiting}} {{if eq .Waiting 1}}person{{else}}people{{end}} waiting to join</a> {{.Name}}</p>{{end}}{{range .D.Reminders}}<p><a href="/studies/{{.StudyID}}/messages">{{.N}} reminder{{if ne .N 1}}s{{end}} to send</a> in {{sref .StudyID}}</p>{{end}}{{if .D.Due}}<p><a href="/retention">{{.D.Due}} record{{if ne .D.Due 1}}s{{end}} due for a retention review</a></p>{{end}}{{with .D.Requests}}<p><a href="/requests">{{len .}} data request{{if ne (len .) 1}}s{{end}} to answer</a>, the first by {{day (index . 0).DueAt}}</p>{{end}}{{if .D.Files}}<p><a href="/retention#files">{{.D.Files}} file{{if ne .D.Files 1}}s{{end}} to delete</a></p>{{end}}</div>{{end}}
 {{template "study-list" .D.Studies}}
 <h2>Next sessions</h2>
