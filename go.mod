@@ -1,6 +1,6 @@
 module github.com/milux-ltd/research-participants
 
-go 1.26.0
+go 1.27.5
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
