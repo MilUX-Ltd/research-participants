@@ -31,6 +31,7 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | Allow sensitive questions<br>`sensitive_questions` | off | on | on | Screener and survey questions on health, ethnicity, religion and other special category data. |
 | An administrator approves incentives<br>`incentive_approval` | on | off | off | When off, researchers can record an incentive as given without approval. |
 | Days of rest between studies<br>`rest_days` | 30 | 30 | 0 | Someone who has just taken part cannot be added to another study for this long, unless an administrator chooses to. Use 0 for no rest. |
+| Days to keep someone declined for a panel<br>`declined_days` | 30 | 30 | 90 | After this they come up on the retention page to be erased, unless a study or another panel holds them too. |
 | Months to keep personal data<br>`retention_months` | 12 | 24 | 36 | Sets the review date for each new participant, and for each study when it closes. |
 
 ## What can leave this computer

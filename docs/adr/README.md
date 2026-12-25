@@ -45,3 +45,11 @@ Translations are stored against the English text. Change the English and the old
 ## 11. A reminder is claimed before it is sent
 
 If the kit stops at the wrong moment, a reminder may be left for a person to send. It is never sent twice.
+
+## 12. A person turns people down
+
+Answers can let someone join a panel at once. They can never decline them, because an automatic refusal is unfair to people with unusual answers and hard to explain. Those people wait for an administrator.
+
+## 13. Your own fields live with the name
+
+A team can name a field anything, so the kit cannot know how sensitive it is. Values are kept in the same encrypted record as names. The cost is that an assistant can never use them, even with every other control open.

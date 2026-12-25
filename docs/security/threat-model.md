@@ -1,6 +1,6 @@
 # Threat model and known risks
 
-Written for 0.1.0, updated for 0.3.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
+Written for 0.1.0, updated for 0.4.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
 
 ## What we protect
 
@@ -34,6 +34,10 @@ Who the participants are, what they said, and the fact that they took part. For 
 | Someone agrees to a form whose translation is out of date | A page is offered only when all of its current English is translated; consent keeps the words shown | AT-34 |
 | Reminders reach someone who has withdrawn, or go twice | Checked again when each is written; claimed before sending; sending needs two controls | AT-30, AT-31 |
 | Survey answers outlive consent, or reach AI | Deleted on withdrawal and erasure; their own control; sensitive answers never shared | AT-36 |
+| Someone is turned down by a machine, or learns which answers match | A person decides; everyone sees the same page afterwards | AT-37 |
+| A declined sign-up is undone by trying again | The first sign-up stands | AT-37 |
+| A panel message reaches someone who has left or must not be contacted, or shows who else got it | Checked again when each is opened and sent; one copy for each person | AT-38 |
+| Your own fields leak | Kept in the same encrypted record as names; no assistant tool returns them | AT-39 |
 | Recordings outlive consent or erasure | Files listed in the kit become due on withdrawal, purge or erasure, and stay on the retention page until someone settles them | AT-23 |
 | New records leak to assistants | No connector tool reads files, contacts, requests or wording; core refuses them too | AT-24 |
 | Log altered to hide something | Each entry is chained with a keyed hash; the database refuses edits | AT-13 |
@@ -54,4 +58,5 @@ Who the participants are, what they said, and the fact that they took part. For 
 | A session outlives a block at the single sign-on provider | The provider is asked only at sign-in. Disable the person in the kit as well |
 | With `PARTICIPANTS_OIDC_TRUST_EMAIL` on, whoever controls addresses at the provider can claim an account that has not been used yet | Some providers do not say whether an address was checked. Off unless you set it |
 | Text in a language file or a translation may be wrong | The kit checks for gaps, not meaning. Have it read by someone fluent |
+| The names of your own fields and their choices are not encrypted | They describe the form, not a person. Do not put anything sensitive in them |
 | The Mac app is not notarised | [Issue 13](https://github.com/MilUX-Ltd/research-participants/issues/13). Check the download against its published hash |

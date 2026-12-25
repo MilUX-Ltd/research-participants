@@ -36,6 +36,7 @@ p { margin: 0 0 1rem; max-width: 42rem }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere }
 code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9em; overflow-wrap: anywhere }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem 2rem; margin-bottom: 1rem }
+.card > h2:first-child { margin-top: 0; }
 .head h1, .head h2 { margin: 0 }
 .row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center }
 .row form { margin: 0 }

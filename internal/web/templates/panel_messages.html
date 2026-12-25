@@ -1,0 +1,10 @@
+{{define "main"}}{{$x := .D.X}}<p class="small"><a href="/panels/{{$x.ID}}">{{$x.Name}}</a></p><h1>{{.Title}}</h1>
+{{with .D.Made}}<div class="note good" role="status"><p>{{.}} message{{if ne . "1"}}s{{end}} to check and send. {{if ne $.D.Left "0"}}{{$.D.Left}} {{if eq $.D.Left "1"}}person{{else}}people{{end}} left out because they are not to be contacted for now.{{end}}</p></div>{{end}}
+{{if .D.List}}<div class="scroll"><table><thead><tr><th>To</th><th>Subject</th><th>Written by</th><th>Status</th></tr></thead><tbody>
+{{range .D.List}}<tr><td>{{.Ref}}</td><td><a href="/panels/{{$x.ID}}/messages/{{.ID}}">{{.Subject}}<span class="skip">, {{.Ref}}</span></a></td><td>{{.Author}}</td><td>{{template "tag" .Status}}{{with .SentAt}}<span class="soft small">{{when .}}</span>{{end}}{{with .Error}}<span class="soft small">{{.}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{if .D.Drafts}}<form method="post"><button class="danger slim" name="do" value="delete">Delete every draft</button></form>{{end}}{{else}}<p class="soft">No messages yet.</p>{{end}}
+<h2>Write a message</h2><p>Each person gets their own copy, and cannot see who else has one. You read each one before it is sent.</p>
+<form method="post"><div class="field"><label for="to">Who is it for?</label>{{$to := .F "to" "member"}}<select id="to" name="to"><option value="member"{{if eq $to "member"}} selected{{end}}>Members</option><option value="waiting"{{if eq $to "waiting"}} selected{{end}}>People waiting for a decision</option><option value="declined"{{if eq $to "declined"}} selected{{end}}>People declined, who have not been told</option></select></div>
+{{template "field" (map "Name" "subject" "Label" "Subject" "Value" (.F "subject" "") "Need" true)}}
+{{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .D.Placeholders) "Value" (.F "body" "") "Need" true)}}<button>Save as drafts</button></form>
+{{end}}

@@ -65,6 +65,7 @@ var Controls = []Control{
 	{Key: "sensitive_questions", Group: groupResearch, Label: "Allow sensitive questions", Help: "Screener and survey questions on health, ethnicity, religion and other special category data.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "incentive_approval", Group: groupResearch, Label: "An administrator approves incentives", Help: "When off, researchers can record an incentive as given without approval.", Options: onOff, Preset: [3]string{On, Off, Off}},
 	{Key: "rest_days", Group: groupResearch, Label: "Days of rest between studies", Help: "Someone who has just taken part cannot be added to another study for this long, unless an administrator chooses to. Use 0 for no rest.", Min: 0, Max: 730, Preset: [3]string{"30", "30", "0"}},
+	{Key: "declined_days", Group: groupResearch, Label: "Days to keep someone declined for a panel", Help: "After this they come up on the retention page to be erased, unless a study or another panel holds them too.", Min: 0, Max: 365, Preset: [3]string{"30", "30", "90"}},
 	{Key: "retention_months", Group: groupResearch, Label: "Months to keep personal data", Help: "Sets the review date for each new participant, and for each study when it closes.", Min: 1, Max: 120, Preset: [3]string{"12", "24", "36"}},
 
 	{Key: "public_forms", Group: groupOutward, Label: "Public web forms", Help: "Panel sign-up, screeners, and each participant's own page. When off, researchers fill these in with the participant.", Options: onOff, Preset: [3]string{Off, On, On}},

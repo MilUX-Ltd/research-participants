@@ -13,6 +13,8 @@ A [MilUX](https://milux.co.uk) initiative, under the [MIT licence](LICENSE).
 - **Screeners.** Ask questions, set which answers qualify, and share a link or a QR code.
 - **Consent.** Publish versioned consent forms, take consent online, in person or on paper, and record withdrawal.
 - **Sessions, incentives and messages.** Offer times, let people book, track what is owed, prepare messages from approved wording, send reminders, and rest people between studies.
+- **Panels.** Let people sign up, ask them questions, approve or decline them, and write to them all.
+- **Your own fields.** Record what matters to your research on each person.
 - **Surveys and diaries.** Ask people in a study some questions, once or after every shift.
 - **Other languages.** Offer every page participants see in Welsh, or [a language you add](docs/languages.md).
 - **Files kept elsewhere.** List where each recording and transcript is and when to delete it. When someone withdraws, theirs become due at once.

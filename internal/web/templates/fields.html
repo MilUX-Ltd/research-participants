@@ -1,0 +1,7 @@
+{{define "main"}}<p class="small"><a href="/settings">Settings</a></p><h1>Your own fields</h1>
+<p class="lede">Record something about people that the kit has no place for.</p>
+<p>Values are encrypted with a person's name and contact details. An AI assistant never sees them. Record only what your research needs.</p>
+{{range .D.List}}<div class="card"><h2>{{.Label}}</h2>{{if .Choices}}<p class="soft pre">{{.Choices}}</p>{{else}}<p class="soft">Free text</p>{{end}}
+<details><summary>Remove this field<span class="skip">, {{.Label}}</span></summary><p>This also deletes what is recorded in it for everyone. It cannot be undone.</p><form class="inline" method="post" action="/fields/{{.ID}}"><div class="field"><label for="c{{.ID}}">Type {{.Label}} to confirm</label><input id="c{{.ID}}" name="confirm" autocomplete="off" required></div><button class="danger">Remove it and its values</button></form></details></div>{{else}}<p class="soft">None yet.</p>{{end}}
+<h2>Add a field</h2><form method="post" action="/fields">{{template "field" (map "Name" "label" "Label" "Name" "Value" (.F "label" "") "Need" true)}}{{template "area" (map "Name" "choices" "Label" "Choices (optional)" "Help" "One on each line. Leave empty for free text." "Value" (.F "choices" ""))}}<button>Add the field</button></form>
+{{end}}

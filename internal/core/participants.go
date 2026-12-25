@@ -20,6 +20,8 @@ type Identity struct {
 	Phone       string `json:"phone"`
 	AccessNeeds string `json:"access_needs"`
 	Notes       string `json:"notes"`
+	// Fields holds the organisation's own fields, by label.
+	Fields map[string]string `json:"own_fields,omitempty"`
 }
 
 type Participant struct {
@@ -110,6 +112,9 @@ func nullable(s string) sql.NullString { return sql.NullString{String: s, Valid:
 // addParticipant returns the existing record's id, with created false, when the email is known.
 func (a *App) addParticipant(ctx context.Context, tx *sql.Tx, who Actor, in ParticipantInput) (id int64, created bool, err error) {
 	if err := in.clean(); err != nil {
+		return 0, false, err
+	}
+	if err := a.checkFields(ctx, tx, &in); err != nil {
 		return 0, false, err
 	}
 	idx := a.Keys.EmailIndex(in.Email)
@@ -215,7 +220,7 @@ func (a *App) Participants(ctx context.Context, who Actor, q, status string) ([]
 				return nil, err
 			}
 		}
-		hay := strings.ToLower(strings.Join([]string{p.Ref(), p.Name, p.Email, p.Phone, p.Role, p.Affiliation, p.Region, p.Tags}, "\n"))
+		hay := strings.ToLower(strings.Join([]string{p.Ref(), p.Name, p.Email, p.Phone, p.Role, p.Affiliation, p.Region, p.Tags, p.fieldText()}, "\n"))
 		match := true
 		for _, w := range words {
 			match = match && strings.Contains(hay, w)
@@ -246,6 +251,9 @@ func (a *App) UpdateParticipant(ctx context.Context, who Actor, id int64, in Par
 		return err
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
+		if err := a.checkFields(ctx, tx, &in); err != nil {
+			return err
+		}
 		idx := a.Keys.EmailIndex(in.Email)
 		if idx != "" {
 			n, err := count(ctx, tx, "SELECT count(*) AS n FROM participants WHERE email_index=? AND id<>?", idx, id)
@@ -336,6 +344,7 @@ func (a *App) Erase(ctx context.Context, who Actor, id int64, confirm string) er
 			"UPDATE incentives SET reference='' WHERE participant_id=?",
 			"DELETE FROM messages WHERE participant_id=?",
 			"DELETE FROM panel_members WHERE participant_id=?",
+			"DELETE FROM panel_messages WHERE participant_id=?",
 			"DELETE FROM contacts WHERE participant_id=?",
 			"DELETE FROM survey_answers WHERE participant_id=?",
 			"UPDATE requests SET note_enc=NULL WHERE participant_id=?",
@@ -370,6 +379,11 @@ type ExportStudy struct {
 	Language   string         `json:"language"`
 }
 
+type ExportPanel struct {
+	SignUp
+	Messages []PanelMessage `json:"messages"`
+}
+
 type Export struct {
 	Reference    string        `json:"reference"`
 	Identity     Identity      `json:"identity"`
@@ -382,7 +396,7 @@ type Export struct {
 	Source       string        `json:"source"`
 	Created      string        `json:"created"`
 	ReviewDue    string        `json:"review_due"`
-	Panels       []string      `json:"panels"`
+	Panels       []ExportPanel `json:"panels"`
 	Contacts     []Contact     `json:"other_contact"`
 	Requests     []DataRequest `json:"data_requests"`
 	Studies      []ExportStudy `json:"studies"`
@@ -399,12 +413,16 @@ func (a *App) Export(ctx context.Context, who Actor, id int64) (Export, error) {
 	}
 	out := Export{Reference: p.Ref(), Identity: p.Identity, Role: p.Role, Affiliation: p.Affiliation, Region: p.Region, Tags: p.Tags,
 		Status: p.Status, AIProcessing: p.AIOk, Source: p.Source, Created: p.CreatedAt, ReviewDue: p.ReviewAt}
-	panels, err := all[Panel](ctx, a.DB, "SELECT * FROM panels WHERE id IN (SELECT panel_id FROM panel_members WHERE participant_id=?)", id)
+	panels, err := a.SignUps(ctx, who, id)
 	if err != nil {
 		return out, err
 	}
 	for _, x := range panels {
-		out.Panels = append(out.Panels, x.Name)
+		sent, err := a.panelMessages(ctx, "panel_id=? AND participant_id=?", x.PanelID, id)
+		if err != nil {
+			return out, err
+		}
+		out.Panels = append(out.Panels, ExportPanel{x, sent})
 	}
 	if out.Contacts, err = a.Contacts(ctx, who, id); err != nil {
 		return out, err
@@ -447,6 +465,10 @@ func (a *App) Export(ctx context.Context, who Actor, id int64) (Export, error) {
 
 var csvHeader = []string{"name", "email", "phone", "role", "affiliation", "region", "tags", "access_needs", "notes", "ai_processing"}
 
+func columnName(s string) string {
+	return strings.ReplaceAll(strings.ToLower(strings.Trim(s, "\ufeff ")), " ", "_")
+}
+
 // Import adds participants from CSV. It is all or nothing, so a bad row can be fixed and the file tried again.
 func (a *App) Import(ctx context.Context, who Actor, r io.Reader) (added, known int, err error) {
 	if !who.Admin() {
@@ -460,10 +482,14 @@ func (a *App) Import(ctx context.Context, who Actor, r io.Reader) (added, known 
 	}
 	col := map[string]int{}
 	for i, h := range head {
-		col[strings.ReplaceAll(strings.ToLower(strings.Trim(h, "\ufeff ")), " ", "_")] = i
+		col[columnName(h)] = i
 	}
 	if _, ok := col["name"]; !ok {
 		return 0, 0, UserErr("The first row must hold column names, and one must be \"name\"")
+	}
+	own, err := a.Fields(ctx)
+	if err != nil {
+		return 0, 0, err
 	}
 	err = a.tx(ctx, func(tx *sql.Tx) error {
 		for line := 2; ; line++ {
@@ -480,8 +506,12 @@ func (a *App) Import(ctx context.Context, who Actor, r io.Reader) (added, known 
 				}
 				return ""
 			}
+			fields := map[string]string{}
+			for _, f := range own {
+				fields[f.Label] = get(columnName(f.Label))
+			}
 			_, created, err := a.addParticipant(ctx, tx, who, ParticipantInput{
-				Identity: Identity{Name: get("name"), Email: get("email"), Phone: get("phone"), AccessNeeds: get("access_needs"), Notes: get("notes")},
+				Identity: Identity{Fields: fields, Name: get("name"), Email: get("email"), Phone: get("phone"), AccessNeeds: get("access_needs"), Notes: get("notes")},
 				Role:     get("role"), Affiliation: get("affiliation"), Region: get("region"), Tags: get("tags"),
 				AIOk: strings.ToLower(strings.TrimSpace(get("ai_processing"))), Source: "CSV import",
 			})
@@ -520,10 +550,21 @@ func (a *App) ExportCSV(ctx context.Context, who Actor, w io.Writer) error {
 	if err := a.Log(ctx, who, "participant.export_all", "participants", fmt.Sprintf("%d records", len(list))); err != nil {
 		return err
 	}
+	own, err := a.Fields(ctx)
+	if err != nil {
+		return err
+	}
 	c := csv.NewWriter(w)
-	c.Write(append([]string{"reference"}, csvHeader...))
+	head := append([]string{"reference"}, csvHeader...)
+	for _, f := range own {
+		head = append(head, safeCell(f.Label))
+	}
+	c.Write(head)
 	for _, p := range list {
 		row := []string{p.Ref(), p.Name, p.Email, p.Phone, p.Role, p.Affiliation, p.Region, p.Tags, p.AccessNeeds, p.Notes, p.AIOk}
+		for _, f := range own {
+			row = append(row, p.Fields[f.Label])
+		}
 		for i, v := range row {
 			row[i] = safeCell(v)
 		}
@@ -539,121 +580,4 @@ func safeCell(v string) string {
 		return "'" + v
 	}
 	return v
-}
-
-type Panel struct {
-	ID          int64  `db:"id"`
-	Name        string `db:"name"`
-	Description string `db:"description"`
-	Privacy     string `db:"privacy"`
-	Token       string `db:"token"`
-	Open        bool   `db:"open"`
-	CreatedAt   string `db:"created_at"`
-	Members     int64  `db:"members"`
-}
-
-const panelColumns = "x.*, (SELECT count(*) FROM panel_members m WHERE m.panel_id=x.id) AS members"
-
-// Panels are run by administrators; researchers who may see every participant can read them.
-func (a *App) panelAccess(ctx context.Context, who Actor, write bool) error {
-	p, err := a.Policy(ctx)
-	if err != nil {
-		return err
-	}
-	if who.Admin() || !write && p.On("researcher_all_participants") {
-		return nil
-	}
-	return ErrForbidden
-}
-
-func (a *App) Panels(ctx context.Context, who Actor) ([]Panel, error) {
-	if err := a.panelAccess(ctx, who, false); err != nil {
-		return nil, err
-	}
-	return all[Panel](ctx, a.DB, "SELECT "+panelColumns+" FROM panels x ORDER BY x.name")
-}
-
-func (a *App) Panel(ctx context.Context, who Actor, id int64) (Panel, []Participant, error) {
-	if err := a.panelAccess(ctx, who, false); err != nil {
-		return Panel{}, nil, err
-	}
-	x, err := one[Panel](ctx, a.DB, "SELECT "+panelColumns+" FROM panels x WHERE x.id=?", id)
-	if err != nil {
-		return x, nil, err
-	}
-	members, err := all[Participant](ctx, a.DB, "SELECT "+participantColumns+" FROM participants p JOIN panel_members m ON m.participant_id=p.id WHERE m.panel_id=? ORDER BY m.joined_at DESC", id)
-	if err != nil {
-		return x, nil, err
-	}
-	policy, err := a.Policy(ctx)
-	if err != nil {
-		return x, nil, err
-	}
-	for i := range members {
-		if a.seesContact(who, policy) {
-			if err := a.openIdentity(&members[i]); err != nil {
-				return x, nil, err
-			}
-		}
-	}
-	return x, members, nil
-}
-
-func (a *App) SavePanel(ctx context.Context, who Actor, x Panel) (int64, error) {
-	if err := a.panelAccess(ctx, who, true); err != nil {
-		return 0, err
-	}
-	x.Name, x.Description, x.Privacy = clean(x.Name, 120), clean(x.Description, 4000), clean(x.Privacy, 8000)
-	if x.Name == "" {
-		return 0, UserErr("Give the panel a name")
-	}
-	if x.Open && x.Privacy == "" {
-		return 0, UserErr("Write the privacy information before opening the sign-up form")
-	}
-	err := a.tx(ctx, func(tx *sql.Tx) error {
-		action := "panel.update"
-		if x.ID == 0 {
-			action = "panel.create"
-			var err error
-			if x.ID, err = insert(ctx, tx, "INSERT INTO panels(name,token,created_at) VALUES('',?,?)", NewToken(), now()); err != nil {
-				return err
-			}
-		}
-		res, err := tx.ExecContext(ctx, "UPDATE panels SET name=?, description=?, privacy=?, open=? WHERE id=?", x.Name, x.Description, x.Privacy, x.Open, x.ID)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
-		}
-		return a.audit(ctx, tx, who, action, fmt.Sprintf("panel %d", x.ID), map[bool]string{true: "open", false: "closed"}[x.Open])
-	})
-	return x.ID, err
-}
-
-func (a *App) SetPanelMember(ctx context.Context, who Actor, panelID int64, ref string, in bool) error {
-	if err := a.panelAccess(ctx, who, true); err != nil {
-		return err
-	}
-	id, err := ParseRef("P", ref)
-	if err != nil {
-		return err
-	}
-	p, err := a.Participant(ctx, who, id)
-	if err != nil || p.Status == "erased" {
-		return UserErr("There is no participant " + ParticipantRef(id))
-	}
-	if _, err := one[Panel](ctx, a.DB, "SELECT "+panelColumns+" FROM panels x WHERE x.id=?", panelID); err != nil {
-		return err
-	}
-	return a.tx(ctx, func(tx *sql.Tx) error {
-		action, q, args := "panel.remove", "DELETE FROM panel_members WHERE panel_id=? AND participant_id=?", []any{panelID, id}
-		if in {
-			action, q, args = "panel.add", "INSERT OR IGNORE INTO panel_members VALUES(?,?,?)", append(args, now())
-		}
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return err
-		}
-		return a.audit(ctx, tx, who, action, p.Ref(), fmt.Sprintf("panel %d", panelID))
-	})
 }

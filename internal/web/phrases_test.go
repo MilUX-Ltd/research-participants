@@ -33,7 +33,7 @@ func TestPhrasesAreListed(t *testing.T) {
 	}
 	// The rest are messages, which must match the code word for word.
 	code := ""
-	for _, f := range []string{"web.go", "routes.go", "../core/fieldwork.go", "../core/studies.go", "../core/participants.go", "../core/surveys.go"} {
+	for _, f := range []string{"web.go", "routes.go", "../core/fieldwork.go", "../core/studies.go", "../core/participants.go", "../core/surveys.go", "../core/panels.go"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

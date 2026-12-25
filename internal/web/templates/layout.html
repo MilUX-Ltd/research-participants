@@ -82,6 +82,8 @@
 {{range list "overview" "screener" "consent" "people" "sessions" "surveys" "files" "incentives" "messages" "languages"}}<a href="{{$b}}{{if ne . "overview"}}/{{.}}{{end}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{words .}}</a>
 {{end}}</nav>{{end}}{{end}}
 
+{{define "panel-answers"}}{{if .Answers}}<dl>{{range .Answers}}<dt>{{.Question}}</dt><dd>{{range $i, $v := .Values}}{{if $i}}; {{end}}{{$v}}{{else}}<span class="soft">Not answered</span>{{end}}</dd>{{end}}</dl>{{end}}{{end}}
+
 {{define "study-list"}}{{if .}}<ul class="cards">{{range .}}<li class="card"><p><a href="/studies/{{.ID}}">{{.Title}}</a></p>
 <p class="row small">{{template "tag" .Status}}<span class="mono soft">{{.Ref}}</span></p>
 <p class="small soft">{{.TookPart}}{{if .Target}} of {{.Target}}{{end}} took part. {{.People}} added.</p></li>{{end}}</ul>
@@ -95,6 +97,13 @@
 {{template "select" (map "Name" "lawful_basis" "Label" "Lawful basis" "Help" "Under UK GDPR. Your data protection lead can advise." "Options" .Bases "Value" .Basis)}}{{end}}
 
 {{define "settle-file"}}<form class="inline" method="post" action="/studies/{{.StudyID}}/files/{{.ID}}"><button class="danger slim" name="do" value="deleted">It has been deleted<span class="skip">, file {{.ID}}</span></button><div class="field"><label for="f{{.ID}}">Or keep it until</label><input id="f{{.ID}}" type="date" name="delete_by"></div><button class="quiet slim" name="do" value="keep">Keep<span class="skip"> file {{.ID}}</span></button></form>{{end}}
+
+{{define "message-body"}}{{$m := .M}}<dl><dt>To</dt><dd>{{or $m.To "Hidden, or no email address"}} ({{$m.Ref}})</dd><dt>Status</dt><dd>{{template "tag" $m.Status}}</dd><dt>Written by</dt><dd>{{$m.Author}}</dd></dl>
+<div class="card pre">{{$m.Body}}</div>
+{{if or (eq $m.Status "draft") (eq $m.Status "failed")}}<form class="row" method="post">
+{{if .CanSend}}<button name="do" value="send">Send now</button>{{end}}
+<button class="quiet" name="do" value="sent_by_hand">I have sent this myself</button><button class="danger" name="do" value="delete">Delete the draft</button></form>
+{{if not .CanSend}}<p class="soft">This server does not send email. Copy the text into your own mail system.</p>{{end}}{{end}}{{end}}
 
 {{define "template-fields"}}{{template "field" (map "Name" "name" "Label" "Name" "Value" .Name "Need" true)}}{{template "field" (map "Name" "subject" "Label" "Subject" "Value" .Subject "Need" true)}}
 {{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .Placeholders) "Value" .Body "Need" true)}}
