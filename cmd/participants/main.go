@@ -21,6 +21,7 @@ import (
 	_ "time/tzdata" // so that time zones work on a bare server or container
 
 	"github.com/milux-ltd/research-participants/internal/core"
+	"github.com/milux-ltd/research-participants/internal/lang"
 	"github.com/milux-ltd/research-participants/internal/mcpserver"
 	"github.com/milux-ltd/research-participants/internal/web"
 )
@@ -36,6 +37,7 @@ Usage:
   participants backup FILE    write a copy of the database to FILE
   participants verify-audit   check that the audit log is whole
   participants health         check that a running server answers
+  participants phrases        print a blank file for adding a language
   participants version        print the version
 
 Settings come from the environment. See docs/install.md.
@@ -64,6 +66,9 @@ func run(ctx context.Context, command string, args []string) error {
 		return health()
 	case "version", "--version":
 		fmt.Println(version)
+		return nil
+	case "phrases":
+		fmt.Println(lang.Blank())
 		return nil
 	case "help", "-h", "--help":
 		fmt.Printf(usage, version)
@@ -177,6 +182,18 @@ func serve(ctx context.Context) error {
 		app.Mailer = m
 	}
 
+	if issuer := os.Getenv("PARTICIPANTS_OIDC_ISSUER"); issuer != "" {
+		x, err := url.Parse(issuer)
+		if err != nil || x.Scheme != "https" && !(x.Scheme == "http" && loopback(x.Hostname())) {
+			return errors.New("PARTICIPANTS_OIDC_ISSUER must be an https address")
+		}
+		app.SSO = &core.SSO{Issuer: issuer, ClientID: os.Getenv("PARTICIPANTS_OIDC_CLIENT_ID"), ClientSecret: os.Getenv("PARTICIPANTS_OIDC_CLIENT_SECRET"),
+			Name: env("PARTICIPANTS_OIDC_NAME", "single sign-on"), TrustEmail: os.Getenv("PARTICIPANTS_OIDC_TRUST_EMAIL") == "1"}
+		if app.SSO.ClientID == "" {
+			return errors.New("set PARTICIPANTS_OIDC_CLIENT_ID to the name the provider knows this kit by")
+		}
+	}
+
 	s := &web.Server{App: app, Version: version, TrustProxy: os.Getenv("PARTICIPANTS_TRUST_PROXY") == "1",
 		MCP: mcpserver.HTTP(app, version, web.Local)}
 	needs, err := app.NeedsSetup(ctx)
@@ -195,6 +212,17 @@ func serve(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listen) }()
 	log.Printf("Research Participants %s is running at %s", version, app.URL)
+	working, stopWork := context.WithCancel(ctx)
+	idle := make(chan struct{})
+	go func() { app.RunReminders(working); close(idle) }()
+	// Let an email that is being sent finish, so that it is recorded as sent.
+	defer func() {
+		stopWork()
+		select {
+		case <-idle:
+		case <-time.After(10 * time.Second):
+		}
+	}()
 	parent := make(chan struct{})
 	if os.Getenv("PARTICIPANTS_STOP_WITH_PARENT") == "1" {
 		// The Mac app holds the other end of stdin, which closes when the app ends.

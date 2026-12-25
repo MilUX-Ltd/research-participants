@@ -56,6 +56,7 @@ type User struct {
 	Failures    int    `db:"failures"`
 	LockedUntil string `db:"locked_until"`
 	CreatedAt   string `db:"created_at"`
+	SSOSubject  string `db:"sso_subject"`
 }
 
 func (u User) Actor(via string) Actor {
@@ -169,8 +170,13 @@ func (a *App) addUser(ctx context.Context, tx *sql.Tx, who Actor, name, email, p
 	if role != RoleAdmin && role != RoleResearcher {
 		return 0, UserErr("Choose administrator or researcher")
 	}
-	if err := checkNewPassword(password); err != nil {
-		return 0, err
+	// Someone who will use single sign-on needs no password. None can then match.
+	stored := ""
+	if password != "" || a.SSO == nil {
+		if err := checkNewPassword(password); err != nil {
+			return 0, err
+		}
+		stored = HashPassword(password)
 	}
 	n, err := count(ctx, tx, "SELECT count(*) AS n FROM users WHERE email=?", addr)
 	if err != nil {
@@ -179,7 +185,7 @@ func (a *App) addUser(ctx context.Context, tx *sql.Tx, who Actor, name, email, p
 	if n > 0 {
 		return 0, UserErr("Someone already has that email address")
 	}
-	id, err := insert(ctx, tx, "INSERT INTO users(email,name,role,password,created_at) VALUES(?,?,?,?,?)", addr, name, role, HashPassword(password), now())
+	id, err := insert(ctx, tx, "INSERT INTO users(email,name,role,password,created_at) VALUES(?,?,?,?,?)", addr, name, role, stored, now())
 	if err != nil {
 		return 0, err
 	}
@@ -238,6 +244,8 @@ func (a *App) UpdateUser(ctx context.Context, who Actor, id int64, action, value
 			_, err = tx.ExecContext(ctx, "UPDATE users SET password=?, failures=0, locked_until='' WHERE id=?", HashPassword(value), id)
 		case "reset_mfa":
 			_, err = tx.ExecContext(ctx, "UPDATE users SET totp_on=0, totp_enc=NULL WHERE id=?", id)
+		case "reset_sso":
+			_, err = tx.ExecContext(ctx, "UPDATE users SET sso_subject='' WHERE id=?", id)
 		default:
 			return UserErr("Unknown action")
 		}
@@ -288,6 +296,14 @@ func (a *App) SignIn(ctx context.Context, email, password string) (token string,
 		}
 		return "", errBadSignIn
 	}
+	policy, err := a.Policy(ctx)
+	if err != nil {
+		return "", err
+	}
+	// Administrators keep their passwords, as the way in when the provider is down.
+	if a.SSO != nil && u.Role != RoleAdmin && policy.Get("password_sign_in") == "administrators" {
+		return "", UserErr("Use the " + a.SSO.Name + " button to sign in")
+	}
 	token = NewToken()
 	err = a.tx(ctx, func(tx *sql.Tx) error {
 		// A correct password clears the count only when no second step is still to come.
@@ -296,15 +312,19 @@ func (a *App) SignIn(ctx context.Context, email, password string) (token string,
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM web_sessions WHERE created_at < ?", time.Now().UTC().Add(-12*time.Hour).Format(stamp)); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO web_sessions(hash,user_id,created_at,seen_at) VALUES(?,?,?,?)", HashToken(token), u.ID, now(), now()); err != nil {
-			return err
-		}
-		return a.audit(ctx, tx, u.Actor(ViaWeb), "signin.password", fmt.Sprintf("user %d", u.ID), "")
+		return a.openSession(ctx, tx, u, token, "signin.password", false)
 	})
 	return token, err
+}
+
+func (a *App) openSession(ctx context.Context, tx *sql.Tx, u User, token, action string, second bool) error {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM web_sessions WHERE created_at < ?", time.Now().UTC().Add(-12*time.Hour).Format(stamp)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO web_sessions(hash,user_id,mfa_done,created_at,seen_at) VALUES(?,?,?,?,?)", HashToken(token), u.ID, second, now(), now()); err != nil {
+		return err
+	}
+	return a.audit(ctx, tx, u.Actor(ViaWeb), action, fmt.Sprintf("user %d", u.ID), "")
 }
 
 func (a *App) signInFailed(ctx context.Context, u User) error {

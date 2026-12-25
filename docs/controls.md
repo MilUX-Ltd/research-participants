@@ -14,6 +14,8 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | Control | Government | Standard | Permissive | What it does |
 | --- | --- | --- | --- | --- |
 | Second sign-in step<br>`mfa` | network | network | never | When people must use an authenticator app. "When networked" asks for it only when this server can be reached from other computers. |
+| Who can sign in with a password<br>`password_sign_in` | administrators | everyone | everyone | Only matters once single sign-on is set up. Administrators always can, so that there is a way in when the provider is down. |
+| Rely on the single sign-on provider for the second step<br>`sso_second_step` | off | on | on | When off, the kit asks for its own code after single sign-on, unless the provider says that it asked for one. |
 | Sign out after this many idle minutes<br>`idle_minutes` | 15 | 30 | 120 | Applies to every user. |
 | Researchers can see every participant<br>`researcher_all_participants` | off | off | on | When off, a researcher sees only people in the studies they belong to. |
 | Researchers can see names and contact details<br>`researcher_contact` | on | on | on | When off, researchers work with participant numbers and an administrator handles contact. |
@@ -26,7 +28,7 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | Ethics decision needed before recruiting<br>`require_ethics` | on | off | off | A study cannot start recruiting until its ethics route is settled, for example "review not needed" or a favourable opinion with its reference. |
 | Gatekeeper approval needed before recruiting<br>`require_gatekeeper` | on | off | off | Records who gave permission to approach people, such as a sponsor or the chain of command. |
 | Consent needed before a session is marked as done<br>`require_consent` | on | on | off | Stops a session being recorded as having taken place for someone who has not consented. |
-| Allow sensitive screener questions<br>`sensitive_questions` | off | on | on | Questions on health, ethnicity, religion and other special category data. |
+| Allow sensitive questions<br>`sensitive_questions` | off | on | on | Screener and survey questions on health, ethnicity, religion and other special category data. |
 | An administrator approves incentives<br>`incentive_approval` | on | off | off | When off, researchers can record an incentive as given without approval. |
 | Days of rest between studies<br>`rest_days` | 30 | 30 | 0 | Someone who has just taken part cannot be added to another study for this long, unless an administrator chooses to. Use 0 for no rest. |
 | Months to keep personal data<br>`retention_months` | 12 | 24 | 36 | Sets the review date for each new participant, and for each study when it closes. |
@@ -37,6 +39,8 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | --- | --- | --- | --- | --- |
 | Public web forms<br>`public_forms` | off | on | on | Panel sign-up, screeners, and each participant's own page. When off, researchers fill these in with the participant. |
 | Send email from this server<br>`outbound_email` | off | on | on | Needs a mail server in the configuration. When off, messages are prepared for you to send from your own mail system. |
+| Session reminders<br>`reminders` | prepare | send | send | "Prepare" writes each reminder for someone to send. "Send" emails it without anyone pressing a button, if email is on. |
+| Hours before a session to remind people<br>`reminder_hours` | 24 | 24 | 24 | Nobody is reminded of a session they booked later than this. |
 
 ## AI: overall limits
 
@@ -55,6 +59,7 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | Names and contact details<br>`ai_read_contact` | off | off | off | Identifies people to the assistant and to whoever runs its model. No preset turns this on. |
 | Notes and access needs<br>`ai_read_notes` | off | off | off | Free text about a person. It can identify them and may include health information. |
 | Screener answers<br>`ai_read_screener` | off | on | on | Free-text answers can contain names. Answers to sensitive questions are never shared with AI. |
+| Survey answers<br>`ai_read_surveys` | off | on | on | Free-text answers can contain names. Answers to sensitive questions are never shared with AI. |
 | Consent register<br>`ai_read_consent` | on | on | on | What each participant number agreed to. Signatures are never shared. |
 | Sessions<br>`ai_read_sessions` | on | on | on | Times and attendance, against a participant number. |
 | Incentives<br>`ai_read_incentives` | off | on | on | Amounts and status, against a participant number. |

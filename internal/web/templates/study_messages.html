@@ -7,5 +7,5 @@
 {{if .D.People}}<form method="post"><fieldset class="field"><legend>To</legend>{{range .D.People}}{{if and (ne .Stage "withdrawn") (ne .Status "erased") (ne .Status "do_not_contact")}}<label class="tick"><input type="checkbox" name="to" value="{{.Ref}}"{{if has $.D.Chosen .Ref}} checked{{end}}>{{or .Name .Ref}} <span class="soft">&nbsp;{{words .Stage}}</span></label>{{end}}{{end}}</fieldset>
 {{template "field" (map "Name" "subject" "Label" "Subject" "Value" (.F "subject" .D.Template.Subject) "Need" true)}}
 {{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .D.Placeholders) "Value" (.F "body" .D.Template.Body) "Need" true)}}
-<button>Save as drafts</button></form>{{else}}<p class="soft">Add people to the study first.</p>{{end}}
+<input type="hidden" name="lang" value="{{.F "lang" .D.Template.Lang}}"><button>Save as drafts</button></form>{{else}}<p class="soft">Add people to the study first.</p>{{end}}
 {{end}}

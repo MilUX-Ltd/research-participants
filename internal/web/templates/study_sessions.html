@@ -1,9 +1,10 @@
 {{define "main"}}{{template "study-head" .}}{{$s := .D.S}}{{$people := .D.People}}
 {{if .D.Slots}}<div class="scroll"><table><thead><tr><th>When</th><th>Where</th><th>Who</th><th>Status</th><th>Update</th></tr></thead><tbody>
-{{range .D.Slots}}<tr><td>{{when .StartsAt}}<span class="soft small">{{.Minutes}} minutes</span></td><td>{{.Location}}</td><td>{{if .Participant.Valid}}<a href="/studies/{{$s.ID}}/people/{{.Participant.Int64}}">{{pref .Participant.Int64}}</a>{{end}}</td><td>{{template "tag" .Status}}</td>
+{{range .D.Slots}}<tr><td>{{when .StartsAt}}<span class="soft small">{{.Minutes}} minutes</span></td><td>{{.Location}}</td><td>{{if .Participant.Valid}}<a href="/studies/{{$s.ID}}/people/{{.Participant.Int64}}">{{pref .Participant.Int64}}</a>{{end}}</td><td>{{template "tag" .Status}}{{if eq .Status "booked"}}{{with when .RemindedAt}}<span class="soft small">Reminder {{.}}</span>{{end}}{{end}}</td>
 <td>{{if eq .Status "open"}}<form class="cell" method="post" action="/studies/{{$s.ID}}/sessions/{{.ID}}"><select name="participant" aria-label="Who to book for {{when .StartsAt}}">{{range $people}}{{if ne .Stage "withdrawn"}}<option value="{{.Ref}}">{{or .Name .Ref}}</option>{{end}}{{end}}</select><button class="quiet slim">Book</button></form>
 {{else}}<form class="cell" method="post" action="/studies/{{$s.ID}}/sessions/{{.ID}}"><select name="status" aria-label="What happened at {{when .StartsAt}}"><option value="done">Took place</option><option value="no_show">Did not come</option><option value="open">Free it up</option><option value="cancelled">Cancelled</option></select><button class="quiet slim">Save</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="soft">No sessions yet.</p>{{end}}
+{{$r := .Policy.Get "reminders"}}{{if ne $r "off"}}<p class="soft small">{{if and (eq $r "send") (.Policy.On "outbound_email") .D.Mail}}The kit emails a reminder{{else}}A reminder is prepared for you to send{{end}} {{.Policy.Get "reminder_hours"}} hours before each session.</p>{{end}}
 <h2>Add a session</h2>
 <form method="post"><div class="inline">
 {{template "field" (map "Name" "starts" "Label" "Starts" "Type" "datetime-local" "Help" .D.Zone "Value" (.F "starts" "") "Need" true)}}

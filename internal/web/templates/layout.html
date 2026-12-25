@@ -1,17 +1,17 @@
 {{define "head"}}<!doctype html>
-<html lang="en-GB">
+<html lang="{{.L.Tag}}"{{with .L.Dir}} dir="{{.}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{if .Error}}Problem: {{end}}{{.Title}} | Research Participants</title>
+<title>{{if .Error}}{{.T "Problem"}}: {{end}}{{.Title}} | Research Participants</title>
 <link rel="stylesheet" href="/static/style.css?{{.Version}}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 </head>
 <body>
-<a class="skip" href="#main">Skip to the main content</a>{{end}}
+<a class="skip" href="#main">{{.T "Skip to the main content"}}</a>{{end}}
 
 {{define "notices"}}
-{{if and .Error (ne .Title "Sorry")}}<div class="note bad" role="alert"><p><strong>There is a problem.</strong> {{.Error}}</p></div>{{end}}
+{{if and .Error (ne .Title "Sorry")}}<div class="note bad" role="alert"><p><strong>{{.T "There is a problem."}}</strong> {{.Error}}</p></div>{{end}}
 {{with .Done}}<div class="note good" role="status"><p>{{.}}</p></div>{{end}}{{end}}
 
 {{define "layout"}}{{template "head" .}}
@@ -35,7 +35,7 @@
 {{end}}
 
 {{define "plain"}}{{template "head" .}}
-<div class="wrap narrow"><main id="main">
+<div class="wrap narrow">{{if .Langs}}<nav class="langs" aria-label="{{.T "Language"}}">{{range .Langs}}<a href="{{$.Base}}?lang={{.Code}}" lang="{{.Tag}}" hreflang="{{.Tag}}"{{if eq .Code $.L.Code}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}<main id="main">
 {{template "notices" .}}
 {{template "main" .}}
 </main></div>
@@ -57,27 +57,29 @@
 {{define "tag"}}<span class="tag{{if has (list "qualifies" "given" "active" "recruiting" "approved" "took_part" "done" "yes") .}} good{{else if has (list "does_not_qualify" "withdrawn" "declined" "refused" "erased" "do_not_contact" "failed" "no") .}} bad{{end}}">{{words .}}</span>{{end}}
 
 {{define "questions"}}{{range .D.Questions}}{{$name := printf "q%d" .ID}}{{$given := index $.D.Posted $name}}
-{{if eq .Kind "text" "number"}}<div class="field"><label for="{{$name}}">{{.Label}}{{if not .Required}} <span class="soft">(optional)</span>{{end}}</label>
+{{if and (eq .Kind "text") .SurveyID.Valid}}<div class="field"><label for="{{$name}}">{{$.C .Label}}{{if not .Required}} <span class="soft">{{$.T "(optional)"}}</span>{{end}}</label>
+<textarea id="{{$name}}" name="{{$name}}">{{range $given}}{{.}}{{end}}</textarea></div>
+{{else if eq .Kind "text" "number"}}<div class="field"><label for="{{$name}}">{{$.C .Label}}{{if not .Required}} <span class="soft">{{$.T "(optional)"}}</span>{{end}}</label>
 <input id="{{$name}}" name="{{$name}}"{{if eq .Kind "number"}} inputmode="numeric" class="short"{{end}} value="{{range $given}}{{.}}{{end}}"></div>
-{{else}}<fieldset class="field"><legend>{{.Label}}{{if not .Required}} <span class="soft">(optional)</span>{{end}}{{if eq .Kind "multiple"}}<span class="help">Choose all that apply</span>{{end}}</legend>
+{{else}}<fieldset class="field"><legend>{{$.C .Label}}{{if not .Required}} <span class="soft">{{$.T "(optional)"}}</span>{{end}}{{if eq .Kind "multiple"}}<span class="help">{{$.T "Choose all that apply"}}</span>{{end}}</legend>
 {{$type := "radio"}}{{if eq .Kind "multiple"}}{{$type = "checkbox"}}{{end}}
-{{range .OptionList}}<label class="tick"><input type="{{$type}}" name="{{$name}}" value="{{.}}"{{if has $given .}} checked{{end}}>{{.}}</label>{{end}}</fieldset>{{end}}
+{{range .OptionList}}<label class="tick"><input type="{{$type}}" name="{{$name}}" value="{{.}}"{{if has $given .}} checked{{end}}>{{$.C .}}</label>{{end}}</fieldset>{{end}}
 {{end}}{{end}}
 
-{{define "ai-question"}}<fieldset class="field"><legend>Can AI tools be used to process your information?<span class="help">For example, to help the researchers organise their notes. You can say no and still be considered.</span></legend>
-<label class="tick"><input type="radio" name="{{.}}" value="yes">Yes</label>
-<label class="tick"><input type="radio" name="{{.}}" value="no">No</label></fieldset>{{end}}
+{{define "ai-question"}}<fieldset class="field"><legend>{{.V.T "Can AI tools be used to process your information?"}}<span class="help">{{.V.T "For example, to help the researchers organise their notes. You can say no and still be considered."}}</span></legend>
+<label class="tick"><input type="radio" name="{{.Name}}" value="yes">{{.V.T "Yes"}}</label>
+<label class="tick"><input type="radio" name="{{.Name}}" value="no">{{.V.T "No"}}</label></fieldset>{{end}}
 
 {{define "statements"}}{{range $i, $s := .D.Form.Statements}}{{$n := printf "s%d" (add $i 1)}}{{$v := index $.D.Posted $n}}
-<fieldset class="field"><legend>{{.Text}}{{if eq .Kind "required"}}<span class="help">You need to agree to this to take part.</span>{{else}}<span class="help">Your choice. You can say no and still take part.</span>{{end}}</legend>
+<fieldset class="field"><legend>{{$.C .Text}}{{if eq .Kind "required"}}<span class="help">{{$.T "You need to agree to this to take part."}}</span>{{else}}<span class="help">{{$.T "Your choice. You can say no and still take part."}}</span>{{end}}</legend>
 <input type="hidden" name="{{$n}}_shown" value="1">
-<div class="ticks"><label class="tick"><input type="radio" name="{{$n}}" value="yes"{{if has $v "yes"}} checked{{end}}>Yes</label>
-<label class="tick"><input type="radio" name="{{$n}}" value="no"{{if has $v "no"}} checked{{end}}>No</label></div></fieldset>{{end}}{{end}}
+<div class="ticks"><label class="tick"><input type="radio" name="{{$n}}" value="yes"{{if has $v "yes"}} checked{{end}}>{{$.T "Yes"}}</label>
+<label class="tick"><input type="radio" name="{{$n}}" value="no"{{if has $v "no"}} checked{{end}}>{{$.T "No"}}</label></div></fieldset>{{end}}{{end}}
 
 {{define "study-head"}}{{with .D.S}}<p class="small"><a href="/studies">Studies</a></p>
 <div class="head"><h1>{{.Title}}</h1><div class="row"><span class="mono soft">{{.Ref}}</span>{{template "tag" .Status}}</div></div>
 {{$b := printf "/studies/%d" .ID}}<nav class="tabs" aria-label="Study">
-{{range list "overview" "screener" "consent" "people" "sessions" "files" "incentives" "messages"}}<a href="{{$b}}{{if ne . "overview"}}/{{.}}{{end}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{words .}}</a>
+{{range list "overview" "screener" "consent" "people" "sessions" "surveys" "files" "incentives" "messages" "languages"}}<a href="{{$b}}{{if ne . "overview"}}/{{.}}{{end}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{words .}}</a>
 {{end}}</nav>{{end}}{{end}}
 
 {{define "study-list"}}{{if .}}<ul class="cards">{{range .}}<li class="card"><p><a href="/studies/{{.ID}}">{{.Title}}</a></p>
@@ -95,4 +97,24 @@
 {{define "settle-file"}}<form class="inline" method="post" action="/studies/{{.StudyID}}/files/{{.ID}}"><button class="danger slim" name="do" value="deleted">It has been deleted<span class="skip">, file {{.ID}}</span></button><div class="field"><label for="f{{.ID}}">Or keep it until</label><input id="f{{.ID}}" type="date" name="delete_by"></div><button class="quiet slim" name="do" value="keep">Keep<span class="skip"> file {{.ID}}</span></button></form>{{end}}
 
 {{define "template-fields"}}{{template "field" (map "Name" "name" "Label" "Name" "Value" .Name "Need" true)}}{{template "field" (map "Name" "subject" "Label" "Subject" "Value" .Subject "Need" true)}}
-{{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .Placeholders) "Value" .Body "Need" true)}}{{end}}
+{{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .Placeholders) "Value" .Body "Need" true)}}
+<div class="field"><label for="lang">Language</label><select id="lang" name="lang"><option value="en">English</option>{{range .Langs}}<option value="{{.Code}}"{{if eq .Code $.Lang}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+<label class="tick"><input type="checkbox" name="reminder"{{if .Reminder}} checked{{end}}><span>Use this for automatic session reminders<span class="help">One for each language. It takes the place of any other in this language.</span></span></label>{{end}}
+
+{{define "question-fields"}}{{$v := .V}}{{template "field" (map "Name" "label" "Label" "Question" "Value" ($v.F "label" "") "Need" true)}}
+<div class="field"><label for="kind">Kind of answer</label>{{$k := $v.F "kind" "single"}}<select id="kind" name="kind"><option value="single"{{if eq $k "single"}} selected{{end}}>Choose one</option><option value="multiple"{{if eq $k "multiple"}} selected{{end}}>Choose any</option><option value="number"{{if eq $k "number"}} selected{{end}}>A number</option><option value="text"{{if eq $k "text"}} selected{{end}}>Free text</option></select></div>
+{{template "area" (map "Name" "options" "Label" "Choices" "Help" "One on each line. Leave empty for numbers and free text." "Value" ($v.F "options" ""))}}
+{{if .Screener}}{{template "area" (map "Name" "accept" "Label" "Answers that qualify" "Help" "One on each line, copied from the choices. For a number, a range such as 18-65. Leave empty to accept any answer." "Value" ($v.F "accept" ""))}}{{end}}
+<label class="tick"><input type="checkbox" name="required" checked>People must answer this</label>
+{{if $v.Policy.On "sensitive_questions"}}<label class="tick"><input type="checkbox" name="sensitive"><span>This asks for sensitive data<span class="help">Health, ethnicity, religion, politics, sexuality, biometrics or trade union membership. AI never sees the answers.</span></span></label>{{else}}<p class="soft small">Sensitive questions, such as health or ethnicity, are switched off.</p>{{end}}{{end}}
+
+{{define "language-list"}}<p>Each page is offered in a language once every word on it is translated. If you change the English, that page goes back to English until you translate the new words.</p>
+<div class="scroll"><table><thead><tr><th>Language</th>{{range .D.W.Parts}}<th>{{.Name}}</th>{{end}}</tr></thead><tbody>
+{{range .D.Rows}}<tr><td><a href="{{$.D.At}}/{{.Lang.Code}}">{{.Lang.Name}}</a></td>{{range .Missing}}<td>{{if .}}{{.}} to translate{{else}}<span class="tag good">Ready</span>{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>
+<p class="soft small">The kit's own words come in Welsh, which a Welsh speaker has not yet checked. You can replace them, or <a href="https://github.com/MilUX-Ltd/research-participants/blob/main/docs/languages.md">add another language</a>.</p>{{end}}
+
+{{define "language-form"}}<h2>{{.D.Lang.Name}}</h2><p>{{if .D.Left}}{{.D.Left}} still to translate.{{else}}Everything is translated.{{end}} Ask someone fluent to check it, above all the consent form.</p>
+<form method="post">{{$n := 0}}{{range .D.Parts}}<h3>{{.Name}}</h3>{{range .Texts}}{{$n = add $n 1}}<div class="field"><label for="t{{$n}}">{{.Where}}</label><p class="help pre" id="t{{$n}}-help">{{.Source}}</p><input type="hidden" name="source" value="{{.Source}}"><textarea id="t{{$n}}" name="text" rows="2" lang="{{$.D.Lang.Tag}}" aria-describedby="t{{$n}}-help">{{index $.D.Have .Source}}</textarea></div>{{end}}{{end}}<button>Save the translations</button></form>{{end}}
+
+{{define "survey-fields"}}{{template "field" (map "Name" "title" "Label" "Title" "Help" "Participants see this" "Value" .Title "Need" true)}}{{template "area" (map "Name" "intro" "Label" "Introduction" "Help" "Say what it is for and how long it takes" "Value" .Intro)}}
+<label class="tick"><input type="checkbox" name="repeats"{{if .Repeats}} checked{{end}}>People can answer more than once, as in a diary</label>{{end}}

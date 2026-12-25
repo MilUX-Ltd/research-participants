@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.0 (25 December 2026)
+
+- **Session reminders.** The kit prepares a reminder before each session from your approved wording. It can email it too, if you allow that.
+- **Single sign-on** with OpenID Connect. It lets in people an administrator has already added. Administrators keep their passwords.
+- **Other languages** on every page participants see. Welsh comes with the kit, not yet checked by a Welsh speaker, and you can add your own. Consent keeps the words the person saw.
+- **Surveys and diary entries** for people who have agreed to take part, on their own page or filled in with a researcher.
+- Five new controls: reminders and how early they go, passwords beside single sign-on, whose second step counts, and whether AI can read survey answers. After an upgrade each starts at its government value: reminders are prepared but not sent.
+- An assistant can read survey answers with the new `survey_answers` tool, and the research pack includes them. Both leave out sensitive answers.
+
 ## 0.2.0 (25 December 2026)
 
 - **Files.** List where each recording, transcript or form is kept and when to delete it. Withdrawal and erasure make a person's files due at once.

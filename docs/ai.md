@@ -6,7 +6,7 @@ The kit has a connector for assistants that speak the [Model Context Protocol](h
 
 These hold whatever the controls say:
 
-- see a consent signature, or an answer to a sensitive screener question
+- see a consent signature, or an answer to a sensitive question
 - see where recordings and files are kept, the contact log, data requests or message wording
 - add someone who is resting between studies
 - send a message, make a participant's link, approve an incentive or mark one as given
@@ -54,6 +54,7 @@ Assistants that start a program themselves can run `participants mcp`, with `PAR
 | `list_sessions` | Times and attendance | `ai_read_sessions` |
 | `list_incentives` | Amounts and status | `ai_read_incentives` |
 | `list_messages` | Text with placeholders | `ai_read_messages` |
+| `survey_answers` | Surveys and diary entries by number, without sensitive answers | `ai_read_surveys` |
 | `research_pack` | Files to start a research folder from | `ai_read_profile` |
 | `list_suggestions`, `describe_policy` | Its own suggestions, and the controls in force | `ai_enabled` |
 | `create_study`, `add_screener_question` | | `ai_write_studies` |
@@ -69,7 +70,7 @@ A control set to "Needs approval" turns each change into a suggestion, which a p
 If agents help with your analysis, this kit is where identities stop. The service works from participant numbers and never holds the list that turns a number into a name.
 
 1. Recruit and take consent in the kit. Include an AI statement in the consent form.
-2. Take the **research pack**: from the study page as a zip, or by the `research_pack` tool. It holds a page for each participant, a consent register and the session list.
+2. Take the **research pack**: from the study page as a zip, or by the `research_pack` tool. It holds a page for each participant, a consent register, the session list and survey answers. Free-text answers can hold names, so check them first.
 3. File transcripts and notes against the participant number. Take names out first; the kit does not do that for you.
 4. Before an agent reads anything, check the register. Where `ai_processing` is not `yes`, a person does that work by hand.
 5. When someone withdraws, the register changes. Take a new pack, and remove their material from the service.

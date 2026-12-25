@@ -1,0 +1,3 @@
+{{define "main"}}{{$v := .D.V}}<p class="small"><a href="{{.D.Path}}{{.D.Q}}">{{.T "Back to your page"}}</a></p><h1>{{.C $v.Title}}</h1>{{with $v.Intro}}<p class="lede pre">{{$.C .}}</p>{{end}}
+<form method="post">{{template "questions" .}}<button>{{.T "Send my answers"}}</button></form>
+{{end}}

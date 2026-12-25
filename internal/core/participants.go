@@ -337,6 +337,7 @@ func (a *App) Erase(ctx context.Context, who Actor, id int64, confirm string) er
 			"DELETE FROM messages WHERE participant_id=?",
 			"DELETE FROM panel_members WHERE participant_id=?",
 			"DELETE FROM contacts WHERE participant_id=?",
+			"DELETE FROM survey_answers WHERE participant_id=?",
 			"UPDATE requests SET note_enc=NULL WHERE participant_id=?",
 		} {
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
@@ -365,6 +366,8 @@ type ExportStudy struct {
 	Incentives []IncentiveRow `json:"incentives"`
 	Messages   []MessageView  `json:"messages"`
 	Files      []FileLink     `json:"files_held_elsewhere"`
+	Surveys    []SurveyAnswer `json:"survey_answers"`
+	Language   string         `json:"language"`
 }
 
 type Export struct {
@@ -418,7 +421,7 @@ func (a *App) Export(ctx context.Context, who Actor, id int64) (Export, error) {
 		if err != nil {
 			return out, err
 		}
-		es := ExportStudy{Study: s.Ref(), Title: s.Title, Stage: person.Stage, Added: person.AddedAt, Answers: person.Answers}
+		es := ExportStudy{Study: s.Ref(), Title: s.Title, Stage: person.Stage, Added: person.AddedAt, Language: person.Lang, Answers: person.Answers}
 		if es.Consents, err = a.consents(ctx, "c.study_id=? AND c.participant_id=?", s.ID, id); err != nil {
 			return out, err
 		}
@@ -432,6 +435,9 @@ func (a *App) Export(ctx context.Context, who Actor, id int64) (Export, error) {
 			return out, err
 		}
 		if es.Files, err = a.files(ctx, "study_id=? AND participant_id=?", s.ID, id); err != nil {
+			return out, err
+		}
+		if es.Surveys, err = a.surveyAnswers(ctx, "r.study_id=? AND r.participant_id=?", s.ID, id); err != nil {
 			return out, err
 		}
 		out.Studies = append(out.Studies, es)

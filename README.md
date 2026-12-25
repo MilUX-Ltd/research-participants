@@ -12,7 +12,9 @@ A [MilUX](https://milux.co.uk) initiative, under the [MIT licence](LICENSE).
 - **Studies.** Each has a purpose, lawful basis, ethics status, gatekeeper approval and team. The kit can hold recruitment until those are in place.
 - **Screeners.** Ask questions, set which answers qualify, and share a link or a QR code.
 - **Consent.** Publish versioned consent forms, take consent online, in person or on paper, and record withdrawal.
-- **Sessions, incentives and messages.** Offer times, let people book, track what is owed, prepare messages from approved wording, and rest people between studies.
+- **Sessions, incentives and messages.** Offer times, let people book, track what is owed, prepare messages from approved wording, send reminders, and rest people between studies.
+- **Surveys and diaries.** Ask people in a study some questions, once or after every shift.
+- **Other languages.** Offer every page participants see in Welsh, or [a language you add](docs/languages.md).
 - **Files kept elsewhere.** List where each recording and transcript is and when to delete it. When someone withdraws, theirs become due at once.
 - **Data rights.** Keep a register of requests with the date to answer by. Export or erase everything held on one person, and get reminders when data is due for review.
 - **AI assistants.** An MCP connector lets an assistant help, within limits you set. It works with [an agentic research service](docs/ai.md#working-with-an-agentic-research-service) or without one.
@@ -54,6 +56,7 @@ For government and defence research, read [the government and MOD guide](docs/go
 
 - [Install, back up and upgrade](docs/install.md)
 - [Data and AI controls](docs/controls.md)
+- [Other languages](docs/languages.md)
 - [AI assistants and agentic research](docs/ai.md)
 - [Government and MOD research](docs/government.md)
 - [Data protection impact assessment: a starter](docs/dpia.md)

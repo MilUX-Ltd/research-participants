@@ -66,7 +66,36 @@ All are optional environment variables.
 | `PARTICIPANTS_TRUST_PROXY` | off | `1` when a proxy you run is in front, so that attempts are limited by visitor |
 | `PARTICIPANTS_TIME_ZONE` | `Europe/London` | For session times |
 | `PARTICIPANTS_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_FROM` | none | A mail server that supports TLS. Port 587 unless set |
+| `PARTICIPANTS_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_NAME`, `_TRUST_EMAIL` | none | [Single sign-on](#single-sign-on) |
 | `PARTICIPANTS_TOKEN` | none | For `participants mcp` only: the assistant's token |
+
+## Reminders
+
+The kit looks for sessions that need a reminder every minute while it is running, and as soon as it starts. On a Mac that means while the app is open. What it does then is set by two [controls](controls.md). It emails a reminder only if a mail server is set and both "Session reminders" and "Send email from this server" allow it.
+
+## Single sign-on
+
+The kit works with a provider that speaks OpenID Connect, such as Entra ID, Google Workspace, Okta or Keycloak. It has been tested against a stand-in provider, not yet against those products.
+
+1. Register the kit with your provider as a web application. Give the return address as your `PARTICIPANTS_URL` followed by `/login/sso/callback`.
+2. Set these and restart:
+
+```sh
+PARTICIPANTS_OIDC_ISSUER=https://login.example.org
+PARTICIPANTS_OIDC_CLIENT_ID=…
+PARTICIPANTS_OIDC_CLIENT_SECRET=…
+PARTICIPANTS_OIDC_NAME=Example Agency
+```
+
+3. Add each person in Settings, Team, with the email address the provider holds. They need no password. Signing in never creates an account or changes a role.
+
+The first sign-in ties the account to that person's identity at the provider. If they get a new identity there, choose **Unlink single sign-on** on the Team page.
+
+The kit accepts an email address only if the provider says it has checked it. Some, including Entra ID, do not say. If yours is run by your own organisation, for your own people only, and they cannot set their own address, you can set `PARTICIPANTS_OIDC_TRUST_EMAIL=1`. Do not set it for a provider that anyone can join.
+
+Blocking someone at the provider stops new sign-ins. A session that is already open lasts up to 12 hours, and an assistant's token up to its own end date, so disable them on the Team page too.
+
+Administrators can always use their password, so that there is a way in when the provider is down.
 
 ## Back up
 
@@ -76,7 +105,7 @@ participants backup /safe/place/participants-2027-01-31.db
 
 This is safe while the kit is running. Under systemd, run it as root with `PARTICIPANTS_DATA=/var/lib/participants` set.
 
-**The backup is useless without the key file, and the key is not in it.** Copy `participants.key` once and keep it somewhere else, such as a password manager. If you lose the key, nobody can recover the names.
+**The backup is useless without the key file, and the key is not in it.** If you added language files, copy the `languages` folder too. Copy `participants.key` once and keep it somewhere else, such as a password manager. If you lose the key, nobody can recover the names.
 
 Erasing someone does not reach into old backups. Delete backups on a schedule, and say so in your privacy notice.
 

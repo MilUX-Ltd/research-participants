@@ -363,6 +363,8 @@ type Template struct {
 	Subject   string `db:"subject"`
 	Body      string `db:"body"`
 	UpdatedAt string `db:"updated_at"`
+	Lang      string `db:"lang"`
+	Reminder  bool   `db:"reminder"` // used for automatic reminders, one for each language
 }
 
 func (a *App) Templates(ctx context.Context) ([]Template, error) {
@@ -384,13 +386,19 @@ func (a *App) SaveTemplate(ctx context.Context, who Actor, t Template) (int64, e
 	if t.Subject, t.Body, err = wording(t.Subject, t.Body); err != nil {
 		return 0, err
 	}
+	t.Lang = a.Langs.Get(t.Lang).Code
 	err = a.tx(ctx, func(tx *sql.Tx) error {
+		if t.Reminder {
+			if _, err := tx.ExecContext(ctx, "UPDATE templates SET reminder=0 WHERE lang=?", t.Lang); err != nil {
+				return err
+			}
+		}
 		if t.ID == 0 {
-			if t.ID, err = insert(ctx, tx, "INSERT INTO templates(name,subject,body,updated_at) VALUES(?,?,?,?)", t.Name, t.Subject, t.Body, now()); err != nil {
+			if t.ID, err = insert(ctx, tx, "INSERT INTO templates(name,subject,body,updated_at,lang,reminder) VALUES(?,?,?,?,?,?)", t.Name, t.Subject, t.Body, now(), t.Lang, t.Reminder); err != nil {
 				return err
 			}
 		} else {
-			res, err := tx.ExecContext(ctx, "UPDATE templates SET name=?, subject=?, body=?, updated_at=? WHERE id=?", t.Name, t.Subject, t.Body, now(), t.ID)
+			res, err := tx.ExecContext(ctx, "UPDATE templates SET name=?, subject=?, body=?, updated_at=?, lang=?, reminder=? WHERE id=?", t.Name, t.Subject, t.Body, now(), t.Lang, t.Reminder, t.ID)
 			if err != nil {
 				return err
 			}
@@ -591,6 +599,17 @@ func (a *App) CopyStudy(ctx context.Context, who Actor, id int64) (int64, error)
 	if err != nil {
 		return 0, err
 	}
+	surveys, err := a.Surveys(ctx, who, id)
+	if err != nil {
+		return 0, err
+	}
+	for _, v := range surveys {
+		more, err := a.SurveyQuestions(ctx, v.ID)
+		if err != nil {
+			return 0, err
+		}
+		qs = append(qs, more...)
+	}
 	var made int64
 	err = a.tx(ctx, func(tx *sql.Tx) error {
 		if made, err = insert(ctx, tx, "INSERT INTO studies(title,purpose,method,target,controller,lawful_basis,ai_allowed,screener_token,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -600,11 +619,24 @@ func (a *App) CopyStudy(ctx context.Context, who Actor, id int64) (int64, error)
 		if _, err := tx.ExecContext(ctx, "INSERT INTO study_members VALUES(?,?)", made, who.UserID); err != nil {
 			return err
 		}
+		copied := map[int64]int64{}
+		for _, v := range surveys {
+			if copied[v.ID], err = insert(ctx, tx, "INSERT INTO surveys(study_id,title,intro,repeats,created_at) VALUES(?,?,?,?,?)", made, v.Title, v.Intro, v.Repeats, now()); err != nil {
+				return err
+			}
+		}
+		// The new title still needs translating.
+		if _, err := tx.ExecContext(ctx, "INSERT INTO translations(owner,lang,source,text) SELECT ?,lang,source,text FROM translations WHERE owner=?", StudyRef(made), s.Ref()); err != nil {
+			return err
+		}
 		for _, q := range qs {
+			if q.SurveyID.Valid {
+				q.SurveyID.Int64 = copied[q.SurveyID.Int64]
+			}
 			if q.Sensitive && !policy.On("sensitive_questions") {
 				continue
 			}
-			if _, err := insert(ctx, tx, "INSERT INTO questions(study_id,label,kind,options,accept,required,sensitive) VALUES(?,?,?,?,?,?,?)", made, q.Label, q.Kind, q.Options, q.Accept, q.Required, q.Sensitive); err != nil {
+			if _, err := insert(ctx, tx, "INSERT INTO questions(study_id,label,kind,options,accept,required,sensitive,survey_id) VALUES(?,?,?,?,?,?,?,?)", made, q.Label, q.Kind, q.Options, q.Accept, q.Required, q.Sensitive, q.SurveyID); err != nil {
 				return err
 			}
 		}

@@ -97,6 +97,9 @@ type ConsentView struct {
 	RecordedBy   string            `db:"recorded_by" json:"recorded_by"`
 	DecidedAt    string            `db:"decided_at" json:"decided_at"`
 	WithdrawnAt  string            `db:"withdrawn_at" json:"withdrawn_at,omitempty"`
+	Lang         string            `db:"lang" json:"language"`
+	ShownJ       string            `db:"shown" json:"-"`
+	Shown        json.RawMessage   `json:"words_shown,omitempty"`
 	Signature    string            `json:"signature,omitempty"`
 	Answers      map[string]string `json:"answers"`
 }
@@ -104,7 +107,7 @@ type ConsentView struct {
 func (c ConsentView) Ref() string { return ParticipantRef(c.Participant) }
 
 func (a *App) consents(ctx context.Context, where string, args ...any) ([]ConsentView, error) {
-	list, err := all[ConsentView](ctx, a.DB, `SELECT c.id, c.study_id, c.participant_id, f.version, c.status, c.answers, c.ai, c.signature_enc, c.method, c.recorded_by, c.decided_at, c.withdrawn_at
+	list, err := all[ConsentView](ctx, a.DB, `SELECT c.id, c.study_id, c.participant_id, f.version, c.status, c.answers, c.ai, c.signature_enc, c.method, c.recorded_by, c.decided_at, c.withdrawn_at, c.lang, c.shown
 		FROM consents c JOIN consent_forms f ON f.id=c.form_id WHERE `+where+" ORDER BY c.id DESC", args...)
 	for i := range list {
 		c := &list[i]
@@ -113,6 +116,9 @@ func (a *App) consents(ctx context.Context, where string, args ...any) ([]Consen
 		}
 		if err := json.Unmarshal([]byte(c.AnswersJ), &c.Answers); err != nil {
 			return nil, err
+		}
+		if c.ShownJ != "" {
+			c.Shown = json.RawMessage(c.ShownJ)
 		}
 	}
 	return list, err
@@ -137,8 +143,8 @@ func (a *App) Consents(ctx context.Context, who Actor, studyID int64) ([]Consent
 	return list, err
 }
 
-// Decide records a consent decision against the newest form.
-func (a *App) Decide(ctx context.Context, who Actor, s Study, p Person, version int, method string, answers []string, signature string) error {
+// Decide records a consent decision against the newest form, and the language it was read in.
+func (a *App) Decide(ctx context.Context, who Actor, s Study, p Person, version int, method string, answers []string, signature, lang string) error {
 	if p.Status == "erased" {
 		return UserErr("This record has been erased")
 	}
@@ -155,6 +161,17 @@ func (a *App) Decide(ctx context.Context, who Actor, s Study, p Person, version 
 	form := forms[0]
 	if version != 0 && version != form.Version {
 		return UserErr("The consent form has changed since this page was opened. Read the new version and answer again.")
+	}
+	shown := ""
+	if lang = a.Langs.Get(lang).Code; lang != "en" {
+		offered, err := a.Offered(ctx, s.Ref(), ConsentPart(s, forms))
+		if err != nil {
+			return err
+		}
+		if offered[lang] == nil {
+			return UserErr("The consent form has changed since this page was opened. Read the new version and answer again.")
+		}
+		shown = shownWords(form, offered[lang])
 	}
 	sts := form.Statements()
 	given, ai, status := map[string]string{}, "unasked", "given"
@@ -179,8 +196,11 @@ func (a *App) Decide(ctx context.Context, who Actor, s Study, p Person, version 
 	}
 	body, _ := json.Marshal(given)
 	return a.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := insert(ctx, tx, "INSERT INTO consents(study_id,participant_id,form_id,status,answers,ai,signature_enc,method,recorded_by,decided_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-			s.ID, p.ID, form.ID, status, string(body), ai, a.Keys.Seal(personContext("signature", s.ID, p.ID), signature), method, who.Label(), now()); err != nil {
+		if _, err := insert(ctx, tx, "INSERT INTO consents(study_id,participant_id,form_id,status,answers,ai,signature_enc,method,recorded_by,decided_at,lang,shown) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+			s.ID, p.ID, form.ID, status, string(body), ai, a.Keys.Seal(personContext("signature", s.ID, p.ID), signature), method, who.Label(), now(), lang, shown); err != nil {
+			return err
+		}
+		if err := setLang(ctx, tx, s.ID, p.ID, lang); err != nil {
 			return err
 		}
 		// Agreeing to AI for one study does not extend to others, but a refusal does.
@@ -203,19 +223,28 @@ func (a *App) Decide(ctx context.Context, who Actor, s Study, p Person, version 
 	})
 }
 
+// setLang remembers the language someone uses, for their page and their reminders.
+func setLang(ctx context.Context, tx *sql.Tx, studyID, pid int64, lang string) error {
+	_, err := tx.ExecContext(ctx, "UPDATE study_people SET lang=? WHERE study_id=? AND participant_id=?", lang, studyID, pid)
+	return err
+}
+
 func (a *App) freeSlots(ctx context.Context, tx *sql.Tx, studyID, pid int64) error {
 	_, err := tx.ExecContext(ctx, "UPDATE slots SET participant_id=NULL, status='open' WHERE study_id=? AND participant_id=? AND status='booked'", studyID, pid)
 	return err
 }
 
 // Withdraw ends someone's part in a study: consent is marked withdrawn, their
-// screener answers go, any booked session is freed, and files become due for deletion.
+// screener and survey answers go, any booked session is freed, and files become due for deletion.
 func (a *App) Withdraw(ctx context.Context, who Actor, studyID, pid int64) error {
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "UPDATE consents SET status='withdrawn', withdrawn_at=? WHERE study_id=? AND participant_id=? AND status='given'", now(), studyID, pid); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE study_people SET answers_enc=NULL WHERE study_id=? AND participant_id=?", studyID, pid); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM survey_answers WHERE study_id=? AND participant_id=?", studyID, pid); err != nil {
 			return err
 		}
 		if err := a.freeSlots(ctx, tx, studyID, pid); err != nil {
@@ -236,6 +265,7 @@ type SlotView struct {
 	Location    string        `db:"location" json:"location"`
 	Participant sql.NullInt64 `db:"participant_id" json:"-"`
 	Status      string        `db:"status" json:"status"`
+	RemindedAt  string        `db:"reminded_at" json:"-"` // or "late"
 }
 
 func (s SlotView) Ref() string {
@@ -310,6 +340,9 @@ func (a *App) Book(ctx context.Context, who Actor, p Person, slotID int64) error
 		return err
 	}
 	if p.Status == "erased" || p.Status == "do_not_contact" || p.Stage == "withdrawn" || p.Stage == "declined" {
+		if who.Via == ViaParticipant {
+			return UserErr("You cannot book a session for this study. Ask the research team.")
+		}
 		return UserErr(p.Ref() + " is not available for a session")
 	}
 	// Participants always consent before they book for themselves.
@@ -323,11 +356,16 @@ func (a *App) Book(ctx context.Context, who Actor, p Person, slotID int64) error
 	if who.Via == ViaParticipant && slot.StartsAt <= now() {
 		return UserErr("That session has already started. Choose another.")
 	}
+	// Someone who books this close to the session does not need reminding of it.
+	reminded := ""
+	if slot.StartsAt <= reminderEdge(policy) {
+		reminded = "late"
+	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		if err := a.freeSlots(ctx, tx, p.StudyID, p.ID); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, "UPDATE slots SET participant_id=?, status='booked' WHERE id=? AND study_id=? AND status='open'", p.ID, slotID, p.StudyID)
+		res, err := tx.ExecContext(ctx, "UPDATE slots SET participant_id=?, status='booked', reminded_at=? WHERE id=? AND study_id=? AND status='open'", p.ID, reminded, slotID, p.StudyID)
 		if err != nil {
 			return err
 		}
@@ -478,6 +516,7 @@ type MessageView struct {
 	Author      string `db:"author" json:"author"`
 	CreatedAt   string `db:"created_at" json:"created_at"`
 	SentAt      string `db:"sent_at" json:"sent_at"`
+	Lang        string `db:"lang" json:"language"`
 	Subject     string `json:"subject"`
 	Body        string `json:"body"`
 }
@@ -525,8 +564,9 @@ func wording(subject, body string) (string, string, error) {
 	return subject, body, nil
 }
 
-// DraftMessage prepares one message per person. Nothing is sent.
-func (a *App) DraftMessage(ctx context.Context, who Actor, studyID int64, pids []int64, subject, body string) error {
+// DraftMessage prepares one message per person. Nothing is sent. The language
+// decides how a session date is written.
+func (a *App) DraftMessage(ctx context.Context, who Actor, studyID int64, pids []int64, subject, body, lang string) error {
 	if len(pids) == 0 {
 		return UserErr("Choose at least one person")
 	}
@@ -548,17 +588,22 @@ func (a *App) DraftMessage(ctx context.Context, who Actor, studyID int64, pids [
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		for _, pid := range pids {
-			c := personContext("message", studyID, pid)
-			if _, err := insert(ctx, tx, "INSERT INTO messages(study_id,participant_id,subject_enc,body_enc,author,created_at) VALUES(?,?,?,?,?,?)",
-				studyID, pid, a.Keys.Seal(c, subject), a.Keys.Seal(c, body), who.Label(), now()); err != nil {
-				return err
-			}
-			if err := a.audit(ctx, tx, who, "message.draft", ParticipantRef(pid), StudyRef(studyID)); err != nil {
+			if _, err := a.addDraft(ctx, tx, who, studyID, pid, subject, body, a.Langs.Get(lang).Code); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+func (a *App) addDraft(ctx context.Context, tx *sql.Tx, who Actor, studyID, pid int64, subject, body, lang string) (int64, error) {
+	c := personContext("message", studyID, pid)
+	id, err := insert(ctx, tx, "INSERT INTO messages(study_id,participant_id,subject_enc,body_enc,lang,author,created_at) VALUES(?,?,?,?,?,?,?)",
+		studyID, pid, a.Keys.Seal(c, subject), a.Keys.Seal(c, body), lang, who.Label(), now())
+	if err != nil {
+		return 0, err
+	}
+	return id, a.audit(ctx, tx, who, "message.draft", ParticipantRef(pid), StudyRef(studyID))
 }
 
 func contactable(p Person) error {
@@ -622,7 +667,7 @@ func (a *App) Render(ctx context.Context, who Actor, studyID, id int64) (ReadyMe
 		if len(slots) == 0 {
 			return m, UserErr(p.Ref() + " has no session booked, so {{session}} cannot be filled in")
 		}
-		session = slots[0].Start().In(a.Zone).Format("Monday 2 January 2006 at 15:04")
+		session = a.Langs.Get(m.Lang).When(slots[0].Start().In(a.Zone))
 	}
 	fill := strings.NewReplacer("{{name}}", p.Name, "{{study}}", s.Title, "{{link}}", link, "{{session}}", session)
 	m.Subject, m.Body = fill.Replace(m.Subject), fill.Replace(m.Body)
@@ -722,6 +767,7 @@ func (a *App) Purge(ctx context.Context, who Actor, id int64, confirm string) er
 			"UPDATE consents SET signature_enc=NULL WHERE study_id=?",
 			"DELETE FROM messages WHERE study_id=?",
 			"DELETE FROM slots WHERE study_id=?",
+			"DELETE FROM survey_answers WHERE study_id=?",
 		} {
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
 				return err

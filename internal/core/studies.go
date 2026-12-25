@@ -259,14 +259,15 @@ func (a *App) SetTeam(ctx context.Context, who Actor, studyID, userID int64, in 
 }
 
 type Question struct {
-	ID        int64  `db:"id"`
-	StudyID   int64  `db:"study_id"`
-	Label     string `db:"label"`
-	Kind      string `db:"kind"`
-	Options   string `db:"options"`
-	Accept    string `db:"accept"`
-	Required  bool   `db:"required"`
-	Sensitive bool   `db:"sensitive"`
+	ID        int64         `db:"id"`
+	StudyID   int64         `db:"study_id"`
+	Label     string        `db:"label"`
+	Kind      string        `db:"kind"`
+	Options   string        `db:"options"`
+	Accept    string        `db:"accept"`
+	Required  bool          `db:"required"`
+	Sensitive bool          `db:"sensitive"`
+	SurveyID  sql.NullInt64 `db:"survey_id"` // empty for the screener
 }
 
 func lines(s string) []string {
@@ -277,6 +278,13 @@ func lines(s string) []string {
 		}
 	}
 	return out
+}
+
+func (q Question) kindOf() string {
+	if q.SurveyID.Valid {
+		return "survey"
+	}
+	return "screener"
 }
 
 func (q Question) OptionList() []string { return lines(q.Options) }
@@ -299,14 +307,25 @@ func numberRange(s string) (lo, hi float64, ok bool) {
 	return lo, hi, err1 == nil && err2 == nil && lo <= hi
 }
 
+// Questions are the study's screener.
 func (a *App) Questions(ctx context.Context, studyID int64) ([]Question, error) {
-	return all[Question](ctx, a.DB, "SELECT * FROM questions WHERE study_id=? ORDER BY id", studyID)
+	return all[Question](ctx, a.DB, "SELECT * FROM questions WHERE study_id=? AND survey_id IS NULL ORDER BY id", studyID)
 }
 
 func (a *App) AddQuestion(ctx context.Context, who Actor, q Question) error {
 	s, err := a.Study(ctx, who, q.StudyID)
 	if err != nil {
 		return err
+	}
+	if q.SurveyID.Valid {
+		v, err := a.survey(ctx, q.StudyID, q.SurveyID.Int64)
+		if err != nil {
+			return err
+		}
+		if v.Status != "draft" {
+			return errSurveyStarted
+		}
+		q.Accept = "" // nobody passes or fails a survey
 	}
 	p, err := a.Policy(ctx)
 	if err != nil {
@@ -344,11 +363,11 @@ func (a *App) AddQuestion(ctx context.Context, who Actor, q Question) error {
 		return UserErr("Choose a kind of question")
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
-		id, err := insert(ctx, tx, "INSERT INTO questions(study_id,label,kind,options,accept,required,sensitive) VALUES(?,?,?,?,?,?,?)", q.StudyID, q.Label, q.Kind, q.Options, q.Accept, q.Required, q.Sensitive)
+		id, err := insert(ctx, tx, "INSERT INTO questions(study_id,label,kind,options,accept,required,sensitive,survey_id) VALUES(?,?,?,?,?,?,?,?)", q.StudyID, q.Label, q.Kind, q.Options, q.Accept, q.Required, q.Sensitive, q.SurveyID)
 		if err != nil {
 			return err
 		}
-		return a.audit(ctx, tx, who, "screener.add_question", s.Ref(), fmt.Sprintf("question %d", id))
+		return a.audit(ctx, tx, who, q.kindOf()+".add_question", s.Ref(), fmt.Sprintf("question %d", id))
 	})
 }
 
@@ -357,11 +376,24 @@ func (a *App) DeleteQuestion(ctx context.Context, who Actor, studyID, id int64) 
 	if err != nil {
 		return err
 	}
+	q, err := one[Question](ctx, a.DB, "SELECT * FROM questions WHERE id=? AND study_id=?", id, studyID)
+	if err != nil {
+		return err
+	}
+	if q.SurveyID.Valid {
+		v, err := a.survey(ctx, studyID, q.SurveyID.Int64)
+		if err != nil {
+			return err
+		}
+		if v.Status != "draft" {
+			return errSurveyStarted
+		}
+	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM questions WHERE id=? AND study_id=?", id, studyID); err != nil {
 			return err
 		}
-		return a.audit(ctx, tx, who, "screener.delete_question", s.Ref(), fmt.Sprintf("question %d", id))
+		return a.audit(ctx, tx, who, q.kindOf()+".delete_question", s.Ref(), fmt.Sprintf("question %d", id))
 	})
 }
 
@@ -425,6 +457,7 @@ type Person struct {
 	TokenHash  sql.NullString `db:"token_hash"`
 	TokenEnc   []byte         `db:"token_enc"`
 	AddedAt    string         `db:"added_at"`
+	Lang       string         `db:"lang"`       // the language they last used here
 	Consent    string         `db:"consent"`    // status of the latest consent, or ""
 	ConsentAI  string         `db:"consent_ai"` // that consent's AI answer
 	ConsentAt  string         `db:"consent_at"` // when it was given
@@ -446,7 +479,7 @@ func (p Person) AIVisible(policy Policy) bool {
 	return p.AIOk == "yes"
 }
 
-const personQuery = `SELECT p.*, 0 AS studies, sp.study_id, sp.stage, sp.outcome, sp.answers_enc, sp.token_hash, sp.token_enc, sp.added_at,
+const personQuery = `SELECT p.*, 0 AS studies, sp.study_id, sp.stage, sp.outcome, sp.answers_enc, sp.token_hash, sp.token_enc, sp.added_at, sp.lang,
 	COALESCE((SELECT c.status FROM consents c WHERE c.study_id=sp.study_id AND c.participant_id=sp.participant_id ORDER BY c.id DESC LIMIT 1),'') AS consent,
 	COALESCE((SELECT c.ai FROM consents c WHERE c.study_id=sp.study_id AND c.participant_id=sp.participant_id ORDER BY c.id DESC LIMIT 1),'unasked') AS consent_ai,
 	COALESCE((SELECT c.decided_at FROM consents c WHERE c.study_id=sp.study_id AND c.participant_id=sp.participant_id ORDER BY c.id DESC LIMIT 1),'') AS consent_at
@@ -574,6 +607,7 @@ func (a *App) setStage(ctx context.Context, tx *sql.Tx, who Actor, studyID, pid 
 
 type Application struct {
 	Name, Email, Phone, AI string
+	Lang                   string // the language they read it in
 	Answers                map[int64][]string
 }
 
@@ -629,6 +663,9 @@ func (a *App) Screen(ctx context.Context, who Actor, s Study, in Application) er
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			return nil
+		}
+		if err := setLang(ctx, tx, s.ID, id, a.Langs.Get(in.Lang).Code); err != nil {
+			return err
 		}
 		return a.audit(ctx, tx, who, "screener.answer", ParticipantRef(id), s.Ref()+": "+outcome)
 	})

@@ -20,7 +20,7 @@ a:hover { text-decoration-thickness: .14em }
 .top a { color: var(--ink) }
 .brand { font-weight: 700; font-size: 1.125rem; text-decoration: none; margin-right: 1rem }
 .top nav { display: contents }
-.push { margin-left: auto }
+.push { margin-inline-start: auto }
 .top [aria-current], .tabs [aria-current] { font-weight: 650; text-decoration-color: var(--orange); text-decoration-thickness: 3px }
 .count { background: var(--orange); border-radius: 1rem; padding: 0 .5rem; font-size: .875rem; font-weight: 650; display: inline-block; line-height: 1.5 }
 main { padding: 2.5rem 0 5rem; display: block }
@@ -36,9 +36,13 @@ p { margin: 0 0 1rem; max-width: 42rem }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere }
 code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9em; overflow-wrap: anywhere }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem 2rem; margin-bottom: 1rem }
-.head h1 { margin: 0 }
+.head h1, .head h2 { margin: 0 }
 .row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center }
 .row form { margin: 0 }
+
+.langs { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; padding-top: 1.25rem }
+.langs [aria-current] { color: var(--ink); font-weight: 650; text-decoration-color: var(--orange); text-decoration-thickness: 3px }
+progress { width: 8rem; max-width: 100%; height: .75rem; accent-color: var(--orange); vertical-align: middle }
 
 .tabs { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; border-bottom: 1px solid var(--line); padding: 1rem 0; margin-bottom: 2rem }
 .tabs a { color: var(--ink) }
@@ -59,7 +63,7 @@ label, legend { font-weight: 600; display: block; padding: 0 }
 input, select, textarea { font: inherit; color: inherit; background: #fff; border: 1px solid var(--edge); border-radius: 10px; padding: .625rem .75rem; width: 100%; margin-top: .375rem }
 textarea { min-height: 7rem; resize: vertical }
 textarea[rows="2"] { min-height: 0 }
-input[type=checkbox], input[type=radio] { width: 1.375rem; height: 1.375rem; margin: .125rem .625rem 0 0; padding: 0; flex: none; accent-color: var(--ink) }
+input[type=checkbox], input[type=radio] { width: 1.375rem; height: 1.375rem; margin: .125rem 0 0; margin-inline-end: .625rem; padding: 0; flex: none; accent-color: var(--ink) }
 .tick { display: flex; align-items: flex-start; font-weight: 400; margin: .625rem 0; max-width: 42rem }
 .ticks { display: flex; flex-wrap: wrap; gap: 0 1.75rem }
 .short { max-width: 14rem }
@@ -72,7 +76,7 @@ input[type=checkbox], input[type=radio] { width: 1.375rem; height: 1.375rem; mar
 
 .scroll { overflow-x: auto; margin: 0 0 1.5rem }
 table { border-collapse: collapse; width: 100% }
-th, td { text-align: left; vertical-align: top; padding: .75rem 1rem .75rem 0; border-bottom: 1px solid var(--line) }
+th, td { text-align: start; vertical-align: top; padding: .75rem 1rem .75rem 0; border-bottom: 1px solid var(--line) }
 th { font-size: .9375rem; color: var(--soft); font-weight: 550; white-space: nowrap }
 td .soft { display: block }
 dl { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; margin: 0 0 1.5rem; border-top: 1px solid var(--line) }
@@ -99,5 +103,5 @@ details[open] > summary { margin-bottom: 1rem }
 .link { display: block; border: 1px solid var(--line); background: var(--wash); border-radius: 10px; padding: .75rem 1rem; margin-bottom: 1rem; overflow-wrap: anywhere }
 .control { display: grid; grid-template-columns: 1fr 12rem; gap: .25rem 2rem; padding: 1rem 0; border-bottom: 1px solid var(--line); align-items: start }
 .control select, .control input { margin: 0 }
-@media (max-width: 40rem) { .control, dl { grid-template-columns: 1fr } dt { border: 0; padding-bottom: 0 } .push { margin-left: 0 } main { padding-top: 1.75rem } }
+@media (max-width: 40rem) { .control, dl { grid-template-columns: 1fr } dt { border: 0; padding-bottom: 0 } .push { margin-inline-start: 0 } main { padding-top: 1.75rem } }
 @media print { .top, .tabs, footer, form, button, .button { display: none } }

@@ -1,0 +1,6 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}
+<p>Ask people who have agreed to take part, before or after a session or as a diary. {{if .Policy.On "public_forms"}}They answer on their own page.{{else}}Public web forms are switched off, so you fill in the answers with each person.{{end}}</p>
+{{if .D.List}}<div class="scroll"><table><thead><tr><th>Survey</th><th>Status</th><th>Answers</th></tr></thead><tbody>
+{{range .D.List}}<tr><td><a href="/studies/{{$s.ID}}/surveys/{{.ID}}">{{.Title}}</a></td><td>{{template "tag" .Status}}</td><td>{{.Answers}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="soft">No surveys yet.</p>{{end}}
+<h2>Start a survey</h2><form method="post">{{template "survey-fields" (map "Title" (.F "title" "") "Intro" (.F "intro" "") "Repeats" false)}}<button>Start the survey</button></form>
+{{end}}

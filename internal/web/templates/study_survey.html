@@ -1,0 +1,15 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}{{$v := .D.V}}{{$u := printf "/studies/%d/surveys/%d" $s.ID $v.ID}}
+<div class="head"><h2>{{$v.Title}}</h2>{{template "tag" $v.Status}}</div>{{with $v.Intro}}<p class="pre">{{.}}</p>{{end}}
+<form method="post" action="{{$u}}/status"><div class="row">{{if ne $v.Status "open"}}<button name="status" value="open">Open for answers</button>{{else}}<button class="quiet" name="status" value="closed">Close</button>{{end}}{{if and (ne $v.Status "draft") (not .D.List)}}<button class="quiet" name="status" value="draft">Back to draft</button>{{end}}</div></form>
+{{if eq $v.Status "open"}}<p>{{if .Policy.On "public_forms"}}People who have agreed to take part can see it on their own page. A message with {{"{{link}}"}} takes them there.{{end}} <a href="{{$u}}/fill">Fill it in with someone</a></p>{{end}}
+<h2>Answers</h2>
+{{if .D.List}}<p>{{len .D.List}} answer{{if ne (len .D.List) 1}}s{{end}}, against participant numbers. <a href="{{$u}}.csv">Download as CSV</a></p>
+{{range .D.Tallies}}<h3>{{.Question}}</h3>{{if .Rows}}<div class="scroll"><table><thead><tr><th>Choice</th><th>People{{if $v.Repeats}} or entries{{end}}</th><th>Share of {{.Answered}}</th></tr></thead><tbody>{{range .Rows}}<tr><td>{{.Choice}}</td><td>{{.N}}</td><td><progress max="100" value="{{.Percent}}" aria-label="{{.Choice}}">{{.Percent}}%</progress> {{.Percent}}%</td></tr>{{end}}</tbody></table></div>{{else if eq .Kind "number"}}<p>{{if .Answered}}{{.Answered}} answered. Lowest {{.Low}}, highest {{.High}}, mean {{printf "%.1f" .Mean}}.{{else}}Nobody answered this.{{end}}</p>{{else}}<p>{{.Answered}} answered. Read them below.</p>{{end}}{{end}}
+<h3>One at a time</h3>{{range .D.List}}<details><summary>{{.Ref}}, {{when .AnsweredAt}}</summary><dl>{{range .Answers}}<dt>{{.Question}}</dt><dd class="pre">{{range $i, $x := .Values}}{{if $i}}, {{end}}{{$x}}{{else}}No answer{{end}}</dd>{{end}}</dl></details>{{end}}
+{{else}}<p class="soft">No answers yet.</p>{{end}}
+<h2>Questions</h2>
+{{if .D.Questions}}<div class="scroll"><table><thead><tr><th>Question</th><th>Choices</th>{{if eq $v.Status "draft"}}<th><span class="skip">Remove</span></th>{{end}}</tr></thead><tbody>
+{{range .D.Questions}}<tr><td>{{.Label}}<span class="soft small">{{words .Kind}}{{if .Required}}, required{{end}}{{if .Sensitive}}, sensitive{{end}}</span></td><td class="pre">{{.Options}}</td>{{if eq $v.Status "draft"}}<td><form class="cell" method="post" action="{{$u}}/questions"><button class="quiet slim" name="delete" value="{{.ID}}">Remove<span class="skip"> {{.Label}}</span></button></form></td>{{end}}</tr>{{end}}</tbody></table></div>{{else}}<p class="soft">No questions yet.</p>{{end}}
+{{if eq $v.Status "draft"}}<h2>Add a question</h2><form method="post" action="{{$u}}/questions">{{template "question-fields" (map "V" . "Screener" false)}}<button>Add the question</button></form>
+<details><summary>Change the title or introduction</summary><form method="post" action="{{$u}}">{{template "survey-fields" (map "Title" (.F "title" $v.Title) "Intro" (.F "intro" $v.Intro) "Repeats" $v.Repeats)}}<button>Save</button></form></details>{{end}}
+{{end}}
