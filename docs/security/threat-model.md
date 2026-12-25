@@ -1,6 +1,6 @@
 # Threat model and known risks
 
-Written for 0.1.0, updated for 0.4.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
+Written for 0.1.0, updated for 0.4.1, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
 
 ## What we protect
 
@@ -42,7 +42,7 @@ Who the participants are, what they said, and the fact that they took part. For 
 | New records leak to assistants | No connector tool reads files, contacts, requests or wording; core refuses them too | AT-24 |
 | Log altered to hide something | Each entry is chained with a keyed hash; the database refuses edits | AT-13 |
 | Spreadsheet formula in an export | Risky cells are prefixed | |
-| Vulnerable dependency | Few of them; checked on every change | CI |
+| Vulnerable or unlisted dependency | Few of them; checked for known problems and listed with their licences on every change | CI, AT-40 |
 
 ## Known risks
 
