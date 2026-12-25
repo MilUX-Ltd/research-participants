@@ -1,9 +1,12 @@
-/dist/
-/data/
-/bin/participants
 *.db
-*.db-wal
+*.db-*
 *.db-shm
+*.db-wal
 *.key
-.env
 .DS_Store
+.env
+/bin/participants
+/data/
+/dist/
+dist/
+stage/

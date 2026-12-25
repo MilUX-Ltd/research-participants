@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -194,10 +195,16 @@ func serve(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listen) }()
 	log.Printf("Research Participants %s is running at %s", version, app.URL)
+	parent := make(chan struct{})
+	if os.Getenv("PARTICIPANTS_STOP_WITH_PARENT") == "1" {
+		// The Mac app holds the other end of stdin, which closes when the app ends.
+		go func() { io.Copy(io.Discard, os.Stdin); close(parent) }()
+	}
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
+	case <-parent:
 	}
 	stopping, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

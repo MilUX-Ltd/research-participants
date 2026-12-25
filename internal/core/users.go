@@ -244,6 +244,12 @@ func (a *App) UpdateUser(ctx context.Context, who Actor, id int64, action, value
 		if err != nil {
 			return err
 		}
+		// A reset or a block also cuts off assistants, whose tokens someone else may hold.
+		if action == "password" || action == "disable" {
+			if _, err := tx.ExecContext(ctx, "UPDATE api_tokens SET revoked_at=? WHERE user_id=? AND revoked_at=''", now(), id); err != nil {
+				return err
+			}
+		}
 		// Anything that changes what a person may do ends their open sessions.
 		if _, err := tx.ExecContext(ctx, "DELETE FROM web_sessions WHERE user_id=?", id); err != nil {
 			return err

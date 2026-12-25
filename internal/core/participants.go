@@ -32,6 +32,7 @@ type Participant struct {
 	Tags        string         `db:"tags"`
 	Status      string         `db:"status"`
 	AIOk        string         `db:"ai_ok"`
+	AINoAt      string         `db:"ai_no_at"` // when they last refused AI, here or in any study
 	Source      string         `db:"source"`
 	CreatedAt   string         `db:"created_at"`
 	ReviewAt    string         `db:"review_at"`
@@ -131,6 +132,9 @@ func (a *App) addParticipant(ctx context.Context, tx *sql.Tx, who Actor, in Part
 		return 0, false, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE participants SET identity_enc=? WHERE id=?", a.sealIdentity(id, in.Identity), id); err != nil {
+		return 0, false, err
+	}
+	if err := a.refuseAI(ctx, tx, who, id, in.AIOk); err != nil {
 		return 0, false, err
 	}
 	return id, true, a.audit(ctx, tx, who, "participant.create", ParticipantRef(id), in.Source)
@@ -258,6 +262,9 @@ func (a *App) UpdateParticipant(ctx context.Context, who Actor, id int64, in Par
 		}
 		detail := ""
 		if in.AIOk != p.AIOk {
+			if err := a.refuseAI(ctx, tx, who, id, in.AIOk); err != nil {
+				return err
+			}
 			detail = "AI processing: " + p.AIOk + " to " + in.AIOk
 		}
 		return a.audit(ctx, tx, who, "participant.update", p.Ref(), detail)
@@ -320,12 +327,13 @@ func (a *App) Erase(ctx context.Context, who Actor, id int64, confirm string) er
 	if !strings.EqualFold(strings.TrimSpace(confirm), p.Ref()) {
 		return UserErr("Type " + p.Ref() + " to confirm")
 	}
-	return a.tx(ctx, func(tx *sql.Tx) error {
+	return a.erasing(ctx, func(tx *sql.Tx) error {
 		for _, q := range []string{
 			"UPDATE participants SET identity_enc=NULL, email_index=NULL, role='', affiliation='', region='', tags='', source='', ai_ok='no', status='erased' WHERE id=?",
 			"UPDATE study_people SET answers_enc=NULL, token_hash=NULL, token_enc=NULL WHERE participant_id=?",
 			"UPDATE consents SET signature_enc=NULL WHERE participant_id=?",
 			"UPDATE slots SET participant_id=NULL, status='open' WHERE participant_id=? AND status='booked'",
+			"UPDATE incentives SET reference='' WHERE participant_id=?",
 			"DELETE FROM messages WHERE participant_id=?",
 			"DELETE FROM panel_members WHERE participant_id=?",
 		} {

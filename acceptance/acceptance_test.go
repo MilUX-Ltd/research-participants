@@ -256,7 +256,7 @@ func TestAuditLogDetectsTampering(t *testing.T) {
 	b.participant("name", "Audited Person", "email", "a@example.org")
 	b.get("/audit").ok().has("participant.create", "P-0001", "No gaps or changes found").lacks("Audited Person")
 	run := func() (string, error) {
-		c := exec.Command(binary, "verify-audit")
+		c := exec.Command(program, "verify-audit")
 		c.Env = append(os.Environ(), "PARTICIPANTS_DATA="+s.dir)
 		out, err := c.CombinedOutput()
 		return string(out), err
@@ -304,13 +304,13 @@ func TestRestartBackupAndKey(t *testing.T) {
 	s := start(t)
 	s.admin("government").participant("name", "Bea Backup", "email", "bea@example.org")
 	dir := t.TempDir()
-	c := exec.Command(binary, "backup", filepath.Join(dir, "participants.db"))
+	c := exec.Command(program, "backup", filepath.Join(dir, "participants.db"))
 	c.Env = append(os.Environ(), "PARTICIPANTS_DATA="+s.dir)
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("backup: %v %s", err, out)
 	}
 	s.stop()
-	c = exec.Command(binary, "verify-audit")
+	c = exec.Command(program, "verify-audit")
 	c.Env = append(os.Environ(), "PARTICIPANTS_DATA="+dir)
 	if out, err := c.CombinedOutput(); err == nil || !strings.Contains(string(out), "key file") {
 		t.Fatalf("a database without its key should refuse to open: %v %s", err, out)

@@ -515,6 +515,8 @@ type ChangeArgs struct {
 	Subject      string   `json:"subject,omitempty"`
 	Body         string   `json:"body,omitempty"`
 	Amount       string   `json:"amount,omitempty"`
+
+	askedBy int64 // whose assistant suggested it, once approved
 }
 
 type change struct {
@@ -526,7 +528,7 @@ type change struct {
 var changes = map[string]change{
 	"create_study": {"ai_write_studies", func(x ChangeArgs) string { return "Create a study called \"" + x.Title + "\"" },
 		func(ctx context.Context, a *App, who Actor, x ChangeArgs, _ int64, _ []int64) error {
-			_, err := a.CreateStudy(ctx, who, Study{Title: x.Title, Purpose: x.Purpose, Method: x.Method, Target: x.Target})
+			_, err := a.CreateStudy(ctx, who, Study{Title: x.Title, Purpose: x.Purpose, Method: x.Method, Target: x.Target, AskedBy: x.askedBy})
 			return err
 		}},
 	"add_screener_question": {"ai_write_studies", func(x ChangeArgs) string { return "Add a screener question to " + x.Study + ": " + x.Question },
@@ -745,6 +747,7 @@ func (a *App) DecideProposal(ctx context.Context, who Actor, id int64, approve b
 	if err := json.Unmarshal([]byte(body), &x); err != nil {
 		return undo(err)
 	}
+	x.askedBy = p.UserID
 	studyID, pids, err := x.parse(p.Action)
 	if err != nil {
 		return undo(err)

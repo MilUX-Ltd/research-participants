@@ -4,7 +4,7 @@
 <form class="inline" method="post" action="{{$u}}/status">{{template "select" (map "Name" "status" "Label" "Where is this study?" "Options" (list "draft" "recruiting" "fieldwork" "analysis" "closed") "Value" $s.Status)}}<button class="quiet">Update</button></form>
 <div class="head"><h2>Details</h2></div>
 <dl><dt>Purpose</dt><dd class="pre">{{$s.Purpose}}</dd><dt>Method</dt><dd>{{$s.Method}}</dd>
-<dt>People</dt><dd>{{$s.TookPart}}{{if $s.Target}} of {{$s.Target}}{{end}} took part, {{$s.People}} recruited so far</dd>
+<dt>People</dt><dd>{{$s.TookPart}}{{if $s.Target}} of {{$s.Target}}{{end}} took part, {{$s.People}} added</dd>
 <dt>Lawful basis</dt><dd>{{words $s.LawfulBasis}}</dd><dt>Data controller</dt><dd>{{$s.Controller}}</dd>
 <dt>Ethics review</dt><dd>{{words $s.EthicsStatus}}{{with $s.EthicsRef}}. {{.}}{{end}}</dd><dt>Gatekeeper</dt><dd>{{$s.Gatekeeper}}</dd>
 {{if $s.ReviewAt}}<dt>Retention review</dt><dd>{{day $s.ReviewAt}}</dd>{{end}}</dl>

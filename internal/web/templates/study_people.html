@@ -5,5 +5,5 @@
 <td>{{if .Outcome}}{{template "tag" .Outcome}}{{else}}<span class="soft">Not filled in</span>{{end}}</td><td>{{if .Consent}}{{template "tag" .Consent}}{{else}}<span class="soft">Not yet</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="soft">Nobody yet. Add someone below, or share the screener.</p>{{end}}
 <h2>Add someone</h2>
-<form class="inline" method="post">{{template "field" (map "Name" "participant" "Label" "Participant number" "Help" "For example P-0001, from the People page" "Value" (.F "participant" "") "Need" true)}}<button>Add to the study</button></form>
+<form class="inline" method="post"><div class="field"><label for="participant">Participant</label><span class="help" id="participant-help">Type a number such as P-0001, or pick from the list</span><input id="participant" name="participant" list="others" value="{{.F "participant" ""}}" aria-describedby="participant-help" autocomplete="off" required><datalist id="others">{{range .D.Others}}<option value="{{.Ref}}">{{or .Name .Role}}</option>{{end}}</datalist></div><button>Add to the study</button></form>
 {{end}}

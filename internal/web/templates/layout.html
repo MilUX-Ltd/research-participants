@@ -18,10 +18,10 @@
 <header class="top"><div class="wrap">
 <a class="brand" href="/">Research Participants</a>
 <nav aria-label="Main">
-<a href="/studies">Studies</a>
-<a href="/participants">People</a>
-<a href="/panels">Panels</a>
-<a href="/proposals">Suggestions{{if .Waiting}} <span class="count">{{.Waiting}}<span class="skip"> waiting</span></span>{{end}}</a>
+<a href="/studies"{{if eq .Section "studies"}} aria-current="true"{{end}}>Studies</a>
+<a href="/participants"{{if eq .Section "participants"}} aria-current="true"{{end}}>People</a>
+<a href="/panels"{{if eq .Section "panels"}} aria-current="true"{{end}}>Panels</a>
+<a href="/proposals"{{if eq .Section "proposals"}} aria-current="true"{{end}}>Suggestions{{if .Waiting}} <span class="count">{{.Waiting}}<span class="skip"> waiting</span></span>{{end}}</a>
 <a class="push" href="/settings">Settings</a>
 </nav>
 <form class="cell" method="post" action="/logout"><button class="quiet slim">Sign out</button></form>
@@ -52,7 +52,7 @@
 
 {{define "select"}}<div class="field"><label for="{{.Name}}">{{.Label}}</label>
 {{with .Help}}<span class="help" id="{{$.Name}}-help">{{.}}</span>{{end}}
-<select id="{{.Name}}" name="{{.Name}}"{{if .Help}} aria-describedby="{{.Name}}-help"{{end}}>{{range .Options}}<option value="{{.}}"{{if eq . $.Value}} selected{{end}}>{{or (words .) "Choose"}}</option>{{end}}</select></div>{{end}}
+<select id="{{.Name}}" name="{{.Name}}"{{if .Help}} aria-describedby="{{.Name}}-help"{{end}}>{{range .Options}}<option value="{{.}}"{{if eq . $.Value}} selected{{end}}>{{or (words .) $.Empty "Choose"}}</option>{{end}}</select></div>{{end}}
 
 {{define "tag"}}<span class="tag{{if has (list "qualifies" "given" "active" "recruiting" "approved" "took_part" "done" "yes") .}} good{{else if has (list "does_not_qualify" "withdrawn" "declined" "refused" "erased" "do_not_contact" "failed" "no") .}} bad{{end}}">{{words .}}</span>{{end}}
 
@@ -82,7 +82,7 @@
 
 {{define "study-list"}}{{if .}}<ul class="cards">{{range .}}<li class="card"><p><a href="/studies/{{.ID}}">{{.Title}}</a></p>
 <p class="row small">{{template "tag" .Status}}<span class="mono soft">{{.Ref}}</span></p>
-<p class="small soft">{{.TookPart}}{{if .Target}} of {{.Target}}{{end}} took part. {{.People}} recruited so far.</p></li>{{end}}</ul>
+<p class="small soft">{{.TookPart}}{{if .Target}} of {{.Target}}{{end}} took part. {{.People}} added.</p></li>{{end}}</ul>
 {{else}}<div class="card"><p><strong>No studies yet.</strong></p><p>A study holds its screener, consent form, people, sessions and incentives.</p></div>{{end}}{{end}}
 
 {{define "study-fields"}}

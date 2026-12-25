@@ -51,7 +51,7 @@ var onOff = []string{On, Off}
 var levels = []string{Off, Approve, Allow}
 
 var Controls = []Control{
-	{Key: "mfa", Group: groupAccess, Label: "Second sign-in step", Help: "When people must use an authenticator app. \"network\" asks for it only when this server can be reached from other computers.", Options: []string{"always", "network", "never"}, Preset: [3]string{"network", "network", "never"}},
+	{Key: "mfa", Group: groupAccess, Label: "Second sign-in step", Help: "When people must use an authenticator app. \"When networked\" asks for it only when this server can be reached from other computers.", Options: []string{"always", "network", "never"}, Preset: [3]string{"network", "network", "never"}},
 	{Key: "idle_minutes", Group: groupAccess, Label: "Sign out after this many idle minutes", Help: "Applies to every user.", Min: 5, Max: 480, Preset: [3]string{"15", "30", "120"}},
 	{Key: "researcher_all_participants", Group: groupAccess, Label: "Researchers can see every participant", Help: "When off, a researcher sees only people in the studies they belong to.", Options: onOff, Preset: [3]string{Off, Off, On}},
 	{Key: "researcher_contact", Group: groupAccess, Label: "Researchers can see names and contact details", Help: "When off, researchers work with participant numbers and an administrator handles contact.", Options: onOff, Preset: [3]string{On, On, On}},
@@ -81,9 +81,9 @@ var Controls = []Control{
 	{Key: "ai_read_incentives", Group: groupAIRead, Label: "Incentives", Help: "Amounts and status, against a participant number.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "ai_read_messages", Group: groupAIRead, Label: "Messages", Help: "The text as written, with placeholders in place of names and links.", Options: onOff, Preset: [3]string{Off, On, On}},
 
-	{Key: "ai_write_studies", Group: groupAIWrite, Label: "Create studies and screener questions", Help: "\"approve\" holds each change until a person accepts it.", Options: levels, Preset: [3]string{Approve, Approve, Allow}},
-	{Key: "ai_write_recruitment", Group: groupAIWrite, Label: "Add people to studies and move them between stages", Help: "\"approve\" holds each change until a person accepts it.", Options: levels, Preset: [3]string{Off, Approve, Allow}},
-	{Key: "ai_write_sessions", Group: groupAIWrite, Label: "Create and book sessions", Help: "\"approve\" holds each change until a person accepts it.", Options: levels, Preset: [3]string{Off, Approve, Allow}},
+	{Key: "ai_write_studies", Group: groupAIWrite, Label: "Create studies and screener questions", Help: "\"Needs approval\" holds each change until a person accepts it.", Options: levels, Preset: [3]string{Approve, Approve, Allow}},
+	{Key: "ai_write_recruitment", Group: groupAIWrite, Label: "Add people to studies and move them between stages", Help: "\"Needs approval\" holds each change until a person accepts it.", Options: levels, Preset: [3]string{Off, Approve, Allow}},
+	{Key: "ai_write_sessions", Group: groupAIWrite, Label: "Create and book sessions", Help: "\"Needs approval\" holds each change until a person accepts it.", Options: levels, Preset: [3]string{Off, Approve, Allow}},
 	{Key: "ai_write_messages", Group: groupAIWrite, Label: "Draft messages", Help: "An assistant can only draft. A person always sends.", Options: levels, Preset: [3]string{Off, Approve, Allow}},
 	{Key: "ai_write_incentives", Group: groupAIWrite, Label: "Record incentives as due", Help: "An assistant can never approve or mark an incentive as given.", Options: levels, Preset: [3]string{Off, Approve, Allow}},
 }

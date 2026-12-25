@@ -1,0 +1,45 @@
+# Threat model and known risks
+
+Written for 0.1.0 and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
+
+## What we protect
+
+Who the participants are, what they said, and the fact that they took part. For some people, being on the list is the sensitive part.
+
+## Where trust changes
+
+1. A browser to the web pages: signed-in staff, participants holding a link, and strangers on public forms.
+2. An assistant to the MCP connector. Its model may run anywhere, and may be misled by text it reads.
+3. The program to its files.
+4. The program to a mail server, if there is one.
+
+## Threats and answers
+
+| Threat | Answer | Tested by |
+| --- | --- | --- |
+| Files or backup copied | AES-256-GCM on identifying fields, bound to the record; key in a separate file | AT-03, AT-15 |
+| Password guessing | Argon2id; lockout after ten failures; 30 form posts a minute for each address; second step on networked servers | AT-14, AT-21 |
+| Stolen session | Cookie is HttpOnly, SameSite and, over HTTPS, Secure; idle and 12-hour limits; only a hash is stored | |
+| Forged request from another site | Origin checks on every change; unknown host names refused | AT-14 |
+| Script injection | Escaped templates; no JavaScript; strict content security policy | AT-14 |
+| Researcher reaches another team's people | Checked in one place, below both the web and the connector; "not found" for both missing and hidden | AT-04, AT-11, AT-18 |
+| First visitor claims a new server | Setup code from the server's log when it is networked | AT-16 |
+| Assistant sees too much | Off by default; numbers only; consent rule; checked on every call | AT-08, AT-09, AT-17 |
+| Assistant is misled into harm | It cannot send, erase, export or change controls; changes wait for a person under two of three presets | AT-10 |
+| Stranger uses a public form to learn who is known | Same answer whether or not the address is known | |
+| Stranger edits someone through a public form | A known record is never overwritten; a "yes" to AI is ignored, a "no" is honoured | |
+| Log altered to hide something | Each entry is chained with a keyed hash; the database refuses edits | AT-13 |
+| Spreadsheet formula in an export | Risky cells are prefixed | |
+| Vulnerable dependency | Few of them; checked on every change | CI |
+
+## Known risks
+
+| Risk | Why it remains |
+| --- | --- |
+| Someone with full control of the machine can read everything | The running program needs the key. Use disk encryption and few accounts |
+| The newest audit entries can be cut off without trace | The chain shows edits and gaps, but not a missing tail. Compare the count with a backup |
+| Anyone with a participant's link can answer as them | Links stand in for accounts. They reveal no contact details, and stop working if public forms are off |
+| Someone can apply to a study using another person's email address | Public forms do not confirm addresses. That adds the person's record to the study, where its team can see it |
+| Someone can lock an account by guessing wrongly | Lasts 15 minutes. Limit who can reach the server |
+| Role, affiliation, region, tags, study titles and session places are not encrypted | They are needed for searching, or are not about one person. Do not put names in them |
+| The Mac app is not notarised | [Issue 13](https://github.com/MilUX-Ltd/research-participants/issues/13). Check the download against its published hash |

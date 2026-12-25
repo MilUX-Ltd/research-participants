@@ -32,6 +32,8 @@ type Study struct {
 	PurgedAt      string `db:"purged_at"`
 	People        int64  `db:"people"`
 	TookPart      int64  `db:"took_part"`
+	// AskedBy also joins a new study's team, when their assistant suggested it.
+	AskedBy int64
 }
 
 func (s Study) Ref() string { return StudyRef(s.ID) }
@@ -106,6 +108,11 @@ func (a *App) CreateStudy(ctx context.Context, who Actor, s Study) (int64, error
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO study_members VALUES(?,?)", id, who.UserID); err != nil {
 			return err
+		}
+		if s.AskedBy != 0 {
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO study_members VALUES(?,?)", id, s.AskedBy); err != nil {
+				return err
+			}
 		}
 		return a.audit(ctx, tx, who, "study.create", StudyRef(id), "")
 	})
@@ -420,10 +427,12 @@ type Person struct {
 	AddedAt    string         `db:"added_at"`
 	Consent    string         `db:"consent"`    // status of the latest consent, or ""
 	ConsentAI  string         `db:"consent_ai"` // that consent's AI answer
+	ConsentAt  string         `db:"consent_at"` // when it was given
 	Answers    []Answer
 }
 
-// AIVisible applies the consent rule: the study's own answer wins, then the general one.
+// AIVisible applies the consent rule: the study's own answer wins, then the
+// general one. Any later refusal, here or in another study, beats an earlier yes.
 func (p Person) AIVisible(policy Policy) bool {
 	if p.Status == "erased" || p.Stage == "withdrawn" || p.Consent == "withdrawn" {
 		return false
@@ -432,14 +441,15 @@ func (p Person) AIVisible(policy Policy) bool {
 		return true
 	}
 	if p.Consent == "given" && p.ConsentAI != "unasked" {
-		return p.ConsentAI == "yes"
+		return p.ConsentAI == "yes" && p.ConsentAt > p.AINoAt
 	}
 	return p.AIOk == "yes"
 }
 
 const personQuery = `SELECT p.*, 0 AS studies, sp.study_id, sp.stage, sp.outcome, sp.answers_enc, sp.token_hash, sp.token_enc, sp.added_at,
 	COALESCE((SELECT c.status FROM consents c WHERE c.study_id=sp.study_id AND c.participant_id=sp.participant_id ORDER BY c.id DESC LIMIT 1),'') AS consent,
-	COALESCE((SELECT c.ai FROM consents c WHERE c.study_id=sp.study_id AND c.participant_id=sp.participant_id ORDER BY c.id DESC LIMIT 1),'unasked') AS consent_ai
+	COALESCE((SELECT c.ai FROM consents c WHERE c.study_id=sp.study_id AND c.participant_id=sp.participant_id ORDER BY c.id DESC LIMIT 1),'unasked') AS consent_ai,
+	COALESCE((SELECT c.decided_at FROM consents c WHERE c.study_id=sp.study_id AND c.participant_id=sp.participant_id ORDER BY c.id DESC LIMIT 1),'') AS consent_at
 	FROM study_people sp JOIN participants p ON p.id=sp.participant_id WHERE `
 
 func personContext(kind string, studyID, pid int64) string {
@@ -572,6 +582,10 @@ func (a *App) Screen(ctx context.Context, who Actor, s Study, in Application) er
 	if strings.TrimSpace(in.Email) == "" {
 		return UserErr("Enter an email address")
 	}
+	policy, err := a.Policy(ctx)
+	if err != nil {
+		return err
+	}
 	body, _ := json.Marshal(answers)
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		id, created, err := a.addParticipant(ctx, tx, who, ParticipantInput{Identity: Identity{Name: in.Name, Email: in.Email, Phone: in.Phone}, AIOk: in.AI, Source: "screener " + s.Ref()})
@@ -579,6 +593,17 @@ func (a *App) Screen(ctx context.Context, who Actor, s Study, in Application) er
 			return err
 		}
 		if !created {
+			// Otherwise a researcher could open a hidden record by knowing its email address.
+			if who.Via == ViaWeb {
+				clause, args := a.visibleClause(who, policy)
+				n, err := count(ctx, tx, "SELECT count(*) AS n FROM participants p WHERE p.id=? AND "+clause, append([]any{id}, args...)...)
+				if err != nil {
+					return err
+				}
+				if n == 0 {
+					return UserErr("Someone with that email address is already held here. Ask an administrator to add them to this study.")
+				}
+			}
 			if err := a.refuseAI(ctx, tx, who, id, in.AI); err != nil {
 				return err
 			}
@@ -603,7 +628,7 @@ func (a *App) refuseAI(ctx context.Context, tx *sql.Tx, who Actor, id int64, ai 
 	if ai != "no" {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE participants SET ai_ok='no' WHERE id=?", id); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE participants SET ai_ok='no', ai_no_at=? WHERE id=?", now(), id); err != nil {
 		return err
 	}
 	return a.audit(ctx, tx, who, "participant.ai", ParticipantRef(id), "no")

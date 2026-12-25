@@ -589,6 +589,9 @@ func (a *App) Render(ctx context.Context, who Actor, studyID, id int64) (ReadyMe
 	if err != nil {
 		return m, err
 	}
+	if m.Status == "sent" || m.Status == "sent_by_hand" {
+		return m, nil // as written; the details it was filled with may have changed since
+	}
 	if err := contactable(p); err != nil {
 		return m, err
 	}
@@ -701,7 +704,7 @@ func (a *App) Purge(ctx context.Context, who Actor, id int64, confirm string) er
 	if !strings.EqualFold(strings.TrimSpace(confirm), s.Ref()) {
 		return UserErr("Type " + s.Ref() + " to confirm")
 	}
-	return a.tx(ctx, func(tx *sql.Tx) error {
+	return a.erasing(ctx, func(tx *sql.Tx) error {
 		for _, q := range []string{
 			"UPDATE study_people SET answers_enc=NULL, token_hash=NULL, token_enc=NULL WHERE study_id=?",
 			"UPDATE consents SET signature_enc=NULL WHERE study_id=?",

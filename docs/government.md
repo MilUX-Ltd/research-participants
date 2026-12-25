@@ -1,0 +1,47 @@
+# Government and MOD research
+
+The government preset is a strict place to start. This page says what it does, how it lines up with published guidance, and what it leaves to you. It is not legal, ethics or security advice.
+
+## What the preset does
+
+- No AI assistant can connect.
+- No public web forms and no email. You fill in screeners and consent with the participant, and send messages from your own system.
+- A study cannot recruit until it has a purpose, a lawful basis, an ethics decision with its reference, a gatekeeper and a published consent form.
+- Sensitive screener questions are off.
+- An administrator approves each incentive.
+- Researchers see only their own studies, and cannot export identifiable data.
+- Records come up for review after 12 months, and people are signed out after 15 idle minutes.
+- A second sign-in step is needed whenever other computers can reach the kit.
+
+## How it lines up with guidance
+
+| Guidance | In the kit | Left to you |
+| --- | --- | --- |
+| [Collect the minimum, and keep consent matched to the data](https://www.gov.uk/service-manual/user-research/managing-user-research-data-participant-privacy) | Few required fields; consent held against the participant number | What you write in notes |
+| Find and delete one participant's data on request | Export and erase on each person's page | Recordings, transcripts and backups held elsewhere |
+| Delete contact details once you no longer need them | Review dates and a retention page | Deciding, and acting on it |
+| [Recruit through the chain of command or a sponsor](https://www.digital.mod.uk/service-manual/ethics/before-you-meet-with-people) | Gatekeeper approval recorded before recruiting | Getting it |
+| Taking part must be voluntary | Consent and withdrawal records; withdrawal frees any booking | Making sure rank or role puts no pressure on anyone |
+| [Ethics approval under JSP 536](https://www.gov.uk/government/publications/defence-research-involving-human-participants-jsp-536) before approaching anyone, where it applies | Ethics status and reference, needed before recruiting | Deciding whether it applies, and applying |
+| Incentives for defence people need approval | An administrator approves each one | Your organisation's own approval |
+| Tell people the classification and how long you keep data | Space in the participant information | Writing it |
+
+Use your department's own consent form and participant information. The starting text in the kit is a prompt, and it has not been approved by any department.
+
+## Where to run it
+
+- Use a machine that is allowed to hold this data. The kit has no accreditation, and installing it does not make a machine suitable.
+- It is meant for personal data at OFFICIAL. **Do not put anything classified above that in it**, including in notes, study titles and locations.
+- Participants' links to defence can be sensitive in themselves. So can a list of them. Think about aggregation as well as each record.
+- Turn on full disk encryption. Keep the key file on a different disk or in your secrets store if you can.
+- The kit makes no outbound connections, except to a mail server if you set one up.
+
+## If you want AI
+
+Agree it with your data protection and security leads first, and settle where the model runs. Then:
+
+1. Add an AI statement to the consent form.
+2. Turn on "Allow AI assistants to connect". Leave "Only assistants on this computer" on, and leave changes on "Needs approval".
+3. Turn AI on for the studies that need it. Each study has its own switch, and it starts off.
+
+Read [AI assistants and agentic research](ai.md) for what an assistant can then see.

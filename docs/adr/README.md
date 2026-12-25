@@ -1,0 +1,35 @@
+# Design decisions
+
+Short records of choices that would be hard to undo. Add one when you make another.
+
+## 1. One program, one file of data
+
+A single Go program holds the web pages, the connector and SQLite. There is nothing else to install, which matters most on a locked-down laptop. The cost is that it runs on one machine at a time. That suits a research team; it would not suit a service with thousands of users.
+
+## 2. No JavaScript
+
+Pages are plain HTML forms. That allows a strict content security policy, works well with assistive technology, and leaves less to check. The cost is a page load for each action.
+
+## 3. Encrypt identity in the fields, not only on the disk
+
+Names and other identifying text are sealed before they reach the database, so a copied database or backup gives nothing away without the key. The cost is that names cannot be searched in SQL. The kit decrypts and searches in memory, which is fine for thousands of people.
+
+## 4. Participant numbers everywhere outside the kit
+
+`P-0001` is what assistants, research packs and the audit log use. Turning a number into a name happens only here. An agentic research service can then work without ever holding the key.
+
+## 5. Strict by default, and every control separate
+
+The government preset is what you get if a setting is missing or damaged, and what a new control starts as after an upgrade. Presets only fill in values; there is no hidden mode.
+
+## 6. One set of rules under both doors
+
+The web pages and the connector call the same functions, which check access and policy themselves. Neither can be more generous than the other by mistake.
+
+## 7. AI suggests, and a person decides
+
+A change can be off, need approval, or be allowed. Approval runs the change as the person who approved it, so it can never exceed what they could do themselves. Sending, erasing, exporting and changing controls are never offered to an assistant.
+
+## 8. Refusing AI always wins
+
+Someone's later "no" beats an earlier "yes" in any study. If the kit is wrong about someone, it is wrong in the direction of leaving them out.

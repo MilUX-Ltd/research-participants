@@ -217,6 +217,16 @@ func (a *App) tx(ctx context.Context, fn func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
+// erasing is tx for deletions that must reach the disk: it also empties the
+// write-ahead log, which would otherwise hold the old pages for a while.
+func (a *App) erasing(ctx context.Context, fn func(*sql.Tx) error) error {
+	if err := a.tx(ctx, fn); err != nil {
+		return err
+	}
+	_, err := a.DB.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
+	return err
+}
+
 func insert(ctx context.Context, tx *sql.Tx, query string, args ...any) (int64, error) {
 	res, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {

@@ -24,6 +24,7 @@ CREATE TABLE participants (
   role TEXT NOT NULL DEFAULT '', affiliation TEXT NOT NULL DEFAULT '', region TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused','do_not_contact','erased')),
   ai_ok TEXT NOT NULL DEFAULT 'unasked' CHECK (ai_ok IN ('yes','no','unasked')),
+  ai_no_at TEXT NOT NULL DEFAULT '', -- when they last refused AI, here or in any study
   source TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, review_at TEXT NOT NULL
 );
 CREATE TABLE panels (

@@ -364,9 +364,18 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		return at(c, "/consent?done=saved"), a.PublishConsent(c, c.who, c.id("id"), c.form("title"), c.form("info"), sts)
 	}, consent)
 
-	people := tab("people", func(c *ctx, st core.Study, d data) (err error) {
-		d["People"], err = a.People(c, c.who, st.ID)
-		d["Stages"] = core.Stages
+	people := tab("people", func(c *ctx, st core.Study, d data) error {
+		list, err := a.People(c, c.who, st.ID)
+		if err != nil {
+			return err
+		}
+		here := map[int64]bool{}
+		for _, p := range list {
+			here[p.ID] = true
+		}
+		others, err := a.Participants(c, c.who, "", "active")
+		d["People"], d["Stages"] = list, core.Stages
+		d["Others"] = slices.DeleteFunc(others, func(p core.Participant) bool { return here[p.ID] })
 		return err
 	})
 	page("/studies/{id}/people", people)
@@ -677,6 +686,9 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 	}
 	page("/account", account)
 	action("/account/password", func(c *ctx) (string, error) {
+		if !s.limits.allow(fmt.Sprintf("password %d", c.user.ID)) {
+			return "", core.UserErr("Too many attempts. Wait a minute and try again.")
+		}
 		return "/account?done=saved", a.ChangePassword(c, c.user, c.token, c.form("old"), c.form("new"))
 	}, account)
 	action("/account/tokens", func(c *ctx) (string, error) {

@@ -77,6 +77,7 @@ type view struct {
 	Error   string
 	Done    string
 	Tab     string
+	Section string // the part of the site, for the main navigation
 	Version string
 	D       map[string]any
 	posted  url.Values
@@ -100,6 +101,17 @@ func (s *Server) load() error {
 		"when":  func(t string) string { return s.format(t, "2 January 2006 at 15:04") },
 		"day":   func(t string) string { return s.format(t, "2 January 2006") },
 		"words": func(t string) string { return upperFirst(core.Words(t)) },
+		"choice": func(v string) string {
+			switch v {
+			case core.Approve:
+				return "Needs approval"
+			case core.Allow:
+				return "Allowed"
+			case "network":
+				return "When networked"
+			}
+			return upperFirst(v)
+		},
 		"pref":  core.ParticipantRef,
 		"sref":  core.StudyRef,
 		"qr":    qrSVG,
@@ -168,7 +180,7 @@ func qrSVG(text string) template.HTML {
 }
 
 func (s *Server) render(c *ctx, status int, name, title string, data map[string]any, problem string) {
-	v := view{Title: title, User: c.user, Admin: c.who.Admin(), Policy: c.policy, Error: problem, Version: s.Version, D: data, posted: c.r.PostForm}
+	v := view{Title: title, User: c.user, Admin: c.who.Admin(), Policy: c.policy, Error: problem, Version: s.Version, Section: strings.Split(c.r.URL.Path+"/", "/")[1], D: data, posted: c.r.PostForm}
 	if problem == "" {
 		v.Done = doneText[c.r.URL.Query().Get("done")]
 	}

@@ -23,15 +23,15 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var binary string
+var program string
 
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "participants")
 	if err != nil {
 		panic(err)
 	}
-	binary = filepath.Join(dir, "participants")
-	out, err := exec.Command("go", "build", "-o", binary, "../cmd/participants").CombinedOutput()
+	program = filepath.Join(dir, "participants")
+	out, err := exec.Command("go", "build", "-o", program, "../cmd/participants").CombinedOutput()
 	if err != nil {
 		fmt.Printf("build failed: %v\n%s", err, out)
 		os.Exit(1)
@@ -63,7 +63,7 @@ func startIn(t *testing.T, dir string, env ...string) *server {
 	addr := l.Addr().String()
 	l.Close()
 	s := &server{t: t, url: "http://" + addr, dir: dir, logs: &bytes.Buffer{}}
-	s.cmd = exec.Command(binary, "serve")
+	s.cmd = exec.Command(program, "serve")
 	s.cmd.Env = append(os.Environ(), "PARTICIPANTS_DATA="+dir, "PARTICIPANTS_ADDR="+addr)
 	s.cmd.Env = append(s.cmd.Env, env...)
 	s.cmd.Stdout, s.cmd.Stderr = s.logs, s.logs

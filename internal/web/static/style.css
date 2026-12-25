@@ -58,6 +58,7 @@ label, legend { font-weight: 600; display: block; padding: 0 }
 .help { color: var(--soft); font-size: .9375rem; margin: .125rem 0 0; display: block; font-weight: 400 }
 input, select, textarea { font: inherit; color: inherit; background: #fff; border: 1px solid var(--edge); border-radius: 10px; padding: .625rem .75rem; width: 100%; margin-top: .375rem }
 textarea { min-height: 7rem; resize: vertical }
+textarea[rows="2"] { min-height: 0 }
 input[type=checkbox], input[type=radio] { width: 1.375rem; height: 1.375rem; margin: .125rem .625rem 0 0; padding: 0; flex: none; accent-color: var(--ink) }
 .tick { display: flex; align-items: flex-start; font-weight: 400; margin: .625rem 0; max-width: 42rem }
 .ticks { display: flex; flex-wrap: wrap; gap: 0 1.75rem }
