@@ -1,0 +1,9 @@
+/dist/
+/data/
+/bin/participants
+*.db
+*.db-wal
+*.db-shm
+*.key
+.env
+.DS_Store
