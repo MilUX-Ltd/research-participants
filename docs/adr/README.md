@@ -33,3 +33,15 @@ A change can be off, need approval, or be allowed. Approval runs the change as t
 ## 8. Refusing AI always wins
 
 Someone's later "no" beats an earlier "yes" in any study. If the kit is wrong about someone, it is wrong in the direction of leaving them out.
+
+## 9. Use a library to check single sign-on
+
+Checking an identity token by hand is easy to get subtly wrong, so the kit uses `coreos/go-oidc` and `golang.org/x/oauth2`. The kit still decides who gets in: only people an administrator has added.
+
+## 10. A translation belongs to the exact English
+
+Translations are stored against the English text. Change the English and the old translation no longer applies, so nobody can agree to a form that says something else. The cost is translating again after a small edit.
+
+## 11. A reminder is claimed before it is sent
+
+If the kit stops at the wrong moment, a reminder may be left for a person to send. It is never sent twice.

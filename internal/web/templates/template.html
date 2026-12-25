@@ -1,4 +1,4 @@
 {{define "main"}}{{$t := .D.T}}<p class="small"><a href="/templates">Message wording</a></p><h1>{{$t.Name}}</h1>
-{{if .Admin}}<form method="post">{{template "template-fields" (map "Name" (.F "name" $t.Name) "Subject" (.F "subject" $t.Subject) "Body" (.F "body" $t.Body) "Placeholders" .D.Placeholders)}}<div class="row"><button>Save</button><button class="danger" name="do" value="delete" formnovalidate>Delete</button></div></form>
+{{if .Admin}}<form method="post">{{template "template-fields" (map "Name" (.F "name" $t.Name) "Subject" (.F "subject" $t.Subject) "Body" (.F "body" $t.Body) "Placeholders" .D.Placeholders "Langs" .D.Langs "Lang" $t.Lang "Reminder" $t.Reminder)}}<div class="row"><button>Save</button><button class="danger" name="do" value="delete" formnovalidate>Delete</button></div></form>
 {{else}}<p><strong>{{$t.Subject}}</strong></p><div class="card pre">{{$t.Body}}</div>{{end}}
 {{end}}

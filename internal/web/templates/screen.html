@@ -1,11 +1,11 @@
-{{define "main"}}{{$s := .D.S}}<h1>{{$s.Title}}</h1><p class="lede pre">{{$s.Purpose}}</p>
-<p>Answer these questions to see if this research suits you.</p>
+{{define "main"}}{{$s := .D.S}}<h1>{{.C $s.Title}}</h1><p class="lede pre">{{.C $s.Purpose}}</p>
+<p>{{.T "Answer these questions to see if this research suits you."}}</p>
 <form method="post">
-{{template "field" (map "Name" "name" "Label" "Your name" "Help" "A nickname or initials will do" "Value" (.F "name" "") "Auto" "name" "Need" true)}}
-{{template "field" (map "Name" "email" "Label" "Email address" "Type" "email" "Help" "So that the research team can reach you" "Value" (.F "email" "") "Auto" "email" "Need" true)}}
-{{template "field" (map "Name" "phone" "Label" "Phone number (optional)" "Type" "tel" "Value" (.F "phone" "") "Auto" "tel")}}
-{{template "questions" .}}{{template "ai-question" "ai"}}
-<h2>How your details are used</h2><p>{{or $s.Controller "The research team"}} will use your answers to choose people for this research and to contact you about it. You can ask to see or delete them at any time.</p>
-<label class="tick"><input type="checkbox" name="agree" required>I have read how my details will be used</label>
-<button>Send my answers</button></form>
+{{template "field" (map "Name" "name" "Label" (.T "Your name") "Help" (.T "A nickname or initials will do") "Value" (.F "name" "") "Auto" "name" "Need" true)}}
+{{template "field" (map "Name" "email" "Label" (.T "Email address") "Type" "email" "Help" (.T "So that the research team can reach you") "Value" (.F "email" "") "Auto" "email" "Need" true)}}
+{{template "field" (map "Name" "phone" "Label" (.T "Phone number (optional)") "Type" "tel" "Value" (.F "phone" "") "Auto" "tel")}}
+{{template "questions" .}}{{template "ai-question" (map "V" . "Name" "ai")}}
+<h2>{{.T "How your details are used"}}</h2>{{with $s.Controller}}<p>{{$.T "This research is run by"}}: {{.}}</p>{{end}}<p>{{.T "Your answers will be used to choose people for this research and to contact you about it. You can ask to see or delete them at any time."}}</p>
+<label class="tick"><input type="checkbox" name="agree" required>{{.T "I have read how my details will be used"}}</label>
+<button>{{.T "Send my answers"}}</button></form>
 {{end}}

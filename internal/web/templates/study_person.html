@@ -1,6 +1,6 @@
 {{define "main"}}{{template "study-head" .}}{{$s := .D.S}}{{$p := .D.P}}{{$u := printf "/studies/%d/people/%d" $s.ID $p.ID}}
 <div class="head"><h2>{{or $p.Name $p.Ref}}</h2></div>
-<dl><dt>Participant</dt><dd><a href="/participants/{{$p.ID}}">{{$p.Ref}}</a></dd><dt>Stage</dt><dd>{{template "tag" $p.Stage}}</dd><dt>Consent</dt><dd>{{if $p.Consent}}{{template "tag" $p.Consent}}{{else}}Not yet{{end}}</dd><dt>AI processing</dt><dd>{{if $p.Consent}}{{words $p.ConsentAI}}{{else}}{{words $p.AIOk}}{{end}}</dd>
+<dl><dt>Participant</dt><dd><a href="/participants/{{$p.ID}}">{{$p.Ref}}</a></dd><dt>Stage</dt><dd>{{template "tag" $p.Stage}}</dd><dt>Consent</dt><dd>{{if $p.Consent}}{{template "tag" $p.Consent}}{{else}}Not yet{{end}}</dd><dt>AI processing</dt><dd>{{if $p.Consent}}{{words $p.ConsentAI}}{{else}}{{words $p.AIOk}}{{end}}</dd>{{with .D.Lang}}<dt>Language they use</dt><dd>{{.}}</dd>{{end}}
 {{range $p.Answers}}<dt>{{.Question}}</dt><dd>{{range $i, $v := .Values}}{{if $i}}, {{end}}{{$v}}{{else}}No answer{{end}}</dd>{{end}}</dl>
 {{if ne $p.Status "erased"}}
 {{if ne $p.Stage "withdrawn"}}<form class="inline" method="post" action="{{$u}}/stage">{{template "select" (map "Name" "stage" "Label" "Move to" "Options" .D.Stages "Value" $p.Stage)}}<button class="quiet">Move</button></form>{{end}}
@@ -11,6 +11,7 @@
 <p>Read {{.D.Form.Title}}, version {{.D.Form.Version}}, with the person and record what they said.</p>
 <p class="pre">{{.D.Form.Info}}</p>
 <div class="field"><label for="method">How did they give it?</label><select id="method" name="method"><option value="in person">In person</option><option value="paper form">Paper form</option><option value="spoken">Spoken, on the recording</option></select></div>
+{{if .D.Offered}}<div class="field"><label for="lang">Which language did they read or hear it in?</label><select id="lang" name="lang"><option value="en">English</option>{{range .D.Offered}}<option value="{{.Code}}">{{.Name}}</option>{{end}}</select></div>{{end}}
 {{template "statements" .}}
 {{template "field" (map "Name" "signature" "Label" "Name they signed with" "Value" (.F "signature" "") "Need" true)}}
 <button>Record their answers</button></form></details>{{end}}

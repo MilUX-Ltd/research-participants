@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -384,6 +385,8 @@ add names here, and do not join this pack to any list of names.
 - consent-register.csv says what each person agreed to. Where ai_processing is
   not "yes", keep that person's material away from AI tools and code it by hand.
 - sessions.csv lists the sessions.
+- surveys/ has a CSV file for each survey with answers. Answers to sensitive
+  questions are left out. Free text can still hold a name, so check it first.
 
 Pseudonymised data is still personal data. In a small group, a role and an
 affiliation can be enough to recognise someone.
@@ -475,6 +478,27 @@ func (a *App) ResearchPack(ctx context.Context, who Actor, ref string) ([]File, 
 		}
 		files = append(files, File{"sessions.csv", toCSV(sessions)})
 	}
+	if !ai || policy.On("ai_read_surveys") {
+		surveys, err := a.Surveys(ctx, who, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range surveys {
+			list, err := a.surveyAnswers(ctx, "r.survey_id=?", v.ID)
+			if err != nil {
+				return nil, err
+			}
+			list = slices.DeleteFunc(list, func(r SurveyAnswer) bool { return !included[r.Participant] })
+			if len(list) == 0 {
+				continue
+			}
+			qs, err := a.SurveyQuestions(ctx, v.ID)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, File{fmt.Sprintf("surveys/%d.csv", v.ID), surveyTable(qs, list, false)})
+		}
+	}
 	return files, a.Log(ctx, who, "study.research_pack", s.Ref(), fmt.Sprintf("%d people", len(included)))
 }
 
@@ -563,7 +587,7 @@ var changes = map[string]change{
 		return "Draft a message in " + x.Study + " to " + strings.Join(x.Participants, ", ") + "\n\n" + x.Subject + "\n\n" + x.Body
 	},
 		func(ctx context.Context, a *App, who Actor, x ChangeArgs, id int64, pids []int64) error {
-			return a.DraftMessage(ctx, who, id, pids, x.Subject, x.Body)
+			return a.DraftMessage(ctx, who, id, pids, x.Subject, x.Body, "en")
 		}},
 	"add_incentive": {"ai_write_incentives", func(x ChangeArgs) string {
 		return "Record £" + strings.TrimPrefix(x.Amount, "£") + " (" + x.Kind + ") as due to " + x.Participant + " in " + x.Study

@@ -22,6 +22,7 @@ import (
 	"rsc.io/qr"
 
 	"github.com/milux-ltd/research-participants/internal/core"
+	"github.com/milux-ltd/research-participants/internal/lang"
 )
 
 //go:embed templates/*.html
@@ -52,6 +53,52 @@ type ctx struct {
 	who    core.Actor
 	policy core.Policy
 	token  string
+
+	// What a participant is reading. Staff pages stay in English.
+	lang  *lang.Language
+	words map[string]string // the study's or panel's own translations
+	langs []*lang.Language  // what this page is offered in, if more than English
+	base  string            // where the language links lead
+}
+
+// offer picks the language for a page participants see: the one in the address,
+// or else the one they last used. A language is offered only when the whole
+// page has been translated.
+func (c *ctx) offer(owner, base, last string, page core.Part) (map[string]map[string]string, error) {
+	have, err := c.s.App.Offered(c, owner, page)
+	if err != nil {
+		return nil, err
+	}
+	c.base, c.lang, c.langs, c.words = base, lang.English, nil, nil
+	want := last
+	if q := c.r.URL.Query().Get("lang"); q != "" {
+		want = q
+	}
+	for _, l := range c.s.App.Langs.Others() {
+		if have[l.Code] == nil {
+			continue
+		}
+		if c.langs == nil {
+			c.langs = []*lang.Language{lang.English}
+		}
+		c.langs = append(c.langs, l)
+		if l.Code == want {
+			c.lang, c.words = l, have[l.Code]
+		}
+	}
+	return have, nil
+}
+
+// keep adds a language chosen in the address to the next address.
+func (c *ctx) keep(q string) string {
+	l := c.r.URL.Query().Get("lang")
+	if l == "" {
+		return q
+	}
+	if q == "" {
+		return "?lang=" + url.QueryEscape(l)
+	}
+	return q + "&lang=" + url.QueryEscape(l)
 }
 
 func (c *ctx) id(name string) int64 {
@@ -81,6 +128,38 @@ type view struct {
 	Version string
 	D       map[string]any
 	posted  url.Values
+	L       *lang.Language
+	Langs   []*lang.Language
+	Base    string
+	own     map[string]string
+	zone    *time.Location
+}
+
+// T gives one of the kit's own phrases in the reader's language.
+func (v view) T(s string) string { return v.L.T(s) }
+
+// C gives wording that belongs to a study or panel in the reader's language.
+func (v view) C(s string) string {
+	if t := v.own[s]; t != "" {
+		return t
+	}
+	return s
+}
+
+// Foreign marks wording that is still in English on a page in another language.
+func (v view) Foreign(s string) template.HTMLAttr {
+	if v.L.Code != "en" && v.own[s] == "" {
+		return ` lang="en-GB" dir="ltr"`
+	}
+	return ""
+}
+
+func (v view) When(t string) string {
+	at, err := time.Parse(time.RFC3339, t)
+	if err != nil {
+		return ""
+	}
+	return v.L.When(at.In(v.zone))
 }
 
 // F gives a field's value: what was just posted if the form is being shown
@@ -109,16 +188,19 @@ func (s *Server) load() error {
 				return "Allowed"
 			case "network":
 				return "When networked"
+			case "administrators":
+				return "Administrators only"
 			}
 			return upperFirst(v)
 		},
-		"pref":  core.ParticipantRef,
-		"sref":  core.StudyRef,
-		"qr":    qrSVG,
-		"lines": func(t string) []string { return strings.Split(t, "\n") },
-		"add":   func(a, b int) int { return a + b },
-		"list":  func(v ...string) []string { return v },
-		"has":   func(v []string, x string) bool { return slices.Contains(v, x) },
+		"langname": func(code string) string { return s.App.Langs.Get(code).Name },
+		"pref":     core.ParticipantRef,
+		"sref":     core.StudyRef,
+		"qr":       qrSVG,
+		"lines":    func(t string) []string { return strings.Split(t, "\n") },
+		"add":      func(a, b int) int { return a + b },
+		"list":     func(v ...string) []string { return v },
+		"has":      func(v []string, x string) bool { return slices.Contains(v, x) },
 		"map": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -180,9 +262,14 @@ func qrSVG(text string) template.HTML {
 }
 
 func (s *Server) render(c *ctx, status int, name, title string, data map[string]any, problem string) {
-	v := view{Title: title, User: c.user, Admin: c.who.Admin(), Policy: c.policy, Error: problem, Version: s.Version, Section: strings.Split(c.r.URL.Path+"/", "/")[1], D: data, posted: c.r.PostForm}
+	v := view{Title: title, User: c.user, Admin: c.who.Admin(), Policy: c.policy, Error: problem, Version: s.Version, Section: strings.Split(c.r.URL.Path+"/", "/")[1], D: data, posted: c.r.PostForm,
+		L: c.lang, Langs: c.langs, Base: c.base, own: c.words, zone: s.App.Zone}
+	v.Title = v.T(v.C(title))
+	if problem != "" {
+		v.Error = v.L.Problem(problem, c.words)
+	}
 	if problem == "" {
-		v.Done = doneText[c.r.URL.Query().Get("done")]
+		v.Done = v.T(doneText[c.r.URL.Query().Get("done")])
 	}
 	if tab, ok := data["Tab"].(string); ok {
 		v.Tab = tab
@@ -256,7 +343,7 @@ func (s *Server) session(c *ctx) bool {
 }
 
 func (s *Server) begin(w http.ResponseWriter, r *http.Request, public bool) *ctx {
-	c := &ctx{Context: r.Context(), s: s, w: w, r: r}
+	c := &ctx{Context: r.Context(), s: s, w: w, r: r, lang: lang.English}
 	var err error
 	if c.policy, err = s.App.Policy(c); err != nil {
 		s.fail(c, err)

@@ -52,6 +52,8 @@ var levels = []string{Off, Approve, Allow}
 
 var Controls = []Control{
 	{Key: "mfa", Group: groupAccess, Label: "Second sign-in step", Help: "When people must use an authenticator app. \"When networked\" asks for it only when this server can be reached from other computers.", Options: []string{"always", "network", "never"}, Preset: [3]string{"network", "network", "never"}},
+	{Key: "password_sign_in", Group: groupAccess, Label: "Who can sign in with a password", Help: "Only matters once single sign-on is set up. Administrators always can, so that there is a way in when the provider is down.", Options: []string{"administrators", "everyone"}, Preset: [3]string{"administrators", "everyone", "everyone"}},
+	{Key: "sso_second_step", Group: groupAccess, Label: "Rely on the single sign-on provider for the second step", Help: "When off, the kit asks for its own code after single sign-on, unless the provider says that it asked for one.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "idle_minutes", Group: groupAccess, Label: "Sign out after this many idle minutes", Help: "Applies to every user.", Min: 5, Max: 480, Preset: [3]string{"15", "30", "120"}},
 	{Key: "researcher_all_participants", Group: groupAccess, Label: "Researchers can see every participant", Help: "When off, a researcher sees only people in the studies they belong to.", Options: onOff, Preset: [3]string{Off, Off, On}},
 	{Key: "researcher_contact", Group: groupAccess, Label: "Researchers can see names and contact details", Help: "When off, researchers work with participant numbers and an administrator handles contact.", Options: onOff, Preset: [3]string{On, On, On}},
@@ -60,13 +62,16 @@ var Controls = []Control{
 	{Key: "require_ethics", Group: groupResearch, Label: "Ethics decision needed before recruiting", Help: "A study cannot start recruiting until its ethics route is settled, for example \"review not needed\" or a favourable opinion with its reference.", Options: onOff, Preset: [3]string{On, Off, Off}},
 	{Key: "require_gatekeeper", Group: groupResearch, Label: "Gatekeeper approval needed before recruiting", Help: "Records who gave permission to approach people, such as a sponsor or the chain of command.", Options: onOff, Preset: [3]string{On, Off, Off}},
 	{Key: "require_consent", Group: groupResearch, Label: "Consent needed before a session is marked as done", Help: "Stops a session being recorded as having taken place for someone who has not consented.", Options: onOff, Preset: [3]string{On, On, Off}},
-	{Key: "sensitive_questions", Group: groupResearch, Label: "Allow sensitive screener questions", Help: "Questions on health, ethnicity, religion and other special category data.", Options: onOff, Preset: [3]string{Off, On, On}},
+	{Key: "sensitive_questions", Group: groupResearch, Label: "Allow sensitive questions", Help: "Screener and survey questions on health, ethnicity, religion and other special category data.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "incentive_approval", Group: groupResearch, Label: "An administrator approves incentives", Help: "When off, researchers can record an incentive as given without approval.", Options: onOff, Preset: [3]string{On, Off, Off}},
 	{Key: "rest_days", Group: groupResearch, Label: "Days of rest between studies", Help: "Someone who has just taken part cannot be added to another study for this long, unless an administrator chooses to. Use 0 for no rest.", Min: 0, Max: 730, Preset: [3]string{"30", "30", "0"}},
 	{Key: "retention_months", Group: groupResearch, Label: "Months to keep personal data", Help: "Sets the review date for each new participant, and for each study when it closes.", Min: 1, Max: 120, Preset: [3]string{"12", "24", "36"}},
 
 	{Key: "public_forms", Group: groupOutward, Label: "Public web forms", Help: "Panel sign-up, screeners, and each participant's own page. When off, researchers fill these in with the participant.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "outbound_email", Group: groupOutward, Label: "Send email from this server", Help: "Needs a mail server in the configuration. When off, messages are prepared for you to send from your own mail system.", Options: onOff, Preset: [3]string{Off, On, On}},
+
+	{Key: "reminders", Group: groupOutward, Label: "Session reminders", Help: "\"Prepare\" writes each reminder for someone to send. \"Send\" emails it without anyone pressing a button, if email is on.", Options: []string{Off, "prepare", "send"}, Preset: [3]string{"prepare", "send", "send"}},
+	{Key: "reminder_hours", Group: groupOutward, Label: "Hours before a session to remind people", Help: "Nobody is reminded of a session they booked later than this.", Min: 1, Max: 336, Preset: [3]string{"24", "24", "24"}},
 
 	{Key: "ai_enabled", Group: groupAI, Label: "Allow AI assistants to connect", Help: "The master switch for the MCP connector. When off, nothing below has any effect.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "ai_local_only", Group: groupAI, Label: "Only assistants on this computer", Help: "Refuses connector requests from any other computer. It does not control where the assistant itself sends data; check the model you use.", Options: onOff, Preset: [3]string{On, On, Off}},
@@ -77,6 +82,7 @@ var Controls = []Control{
 	{Key: "ai_read_contact", Group: groupAIRead, Label: "Names and contact details", Help: "Identifies people to the assistant and to whoever runs its model. No preset turns this on.", Options: onOff, Preset: [3]string{Off, Off, Off}},
 	{Key: "ai_read_notes", Group: groupAIRead, Label: "Notes and access needs", Help: "Free text about a person. It can identify them and may include health information.", Options: onOff, Preset: [3]string{Off, Off, Off}},
 	{Key: "ai_read_screener", Group: groupAIRead, Label: "Screener answers", Help: "Free-text answers can contain names. Answers to sensitive questions are never shared with AI.", Options: onOff, Preset: [3]string{Off, On, On}},
+	{Key: "ai_read_surveys", Group: groupAIRead, Label: "Survey answers", Help: "Free-text answers can contain names. Answers to sensitive questions are never shared with AI.", Options: onOff, Preset: [3]string{Off, On, On}},
 	{Key: "ai_read_consent", Group: groupAIRead, Label: "Consent register", Help: "What each participant number agreed to. Signatures are never shared.", Options: onOff, Preset: [3]string{On, On, On}},
 	{Key: "ai_read_sessions", Group: groupAIRead, Label: "Sessions", Help: "Times and attendance, against a participant number.", Options: onOff, Preset: [3]string{On, On, On}},
 	{Key: "ai_read_incentives", Group: groupAIRead, Label: "Incentives", Help: "Amounts and status, against a participant number.", Options: onOff, Preset: [3]string{Off, On, On}},

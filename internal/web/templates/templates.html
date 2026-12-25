@@ -1,4 +1,5 @@
 {{define "main"}}<p class="small"><a href="/settings">Settings</a></p><h1>Message wording</h1><p class="lede">Text to start a message from. Each message can still be changed before it is saved.</p>
-<ul class="cards">{{range .D.List}}<li class="card"><p><a href="/templates/{{.ID}}">{{.Name}}</a></p><p class="soft small">{{.Subject}}</p></li>{{end}}</ul>
-{{if .Admin}}<h2>Add wording</h2><form method="post">{{template "template-fields" (map "Name" (.F "name" "") "Subject" (.F "subject" "") "Body" (.F "body" "") "Placeholders" .D.Placeholders)}}<button>Add</button></form>{{end}}
+{{if not .D.HasReminder}}<div class="note"><p>No English wording is chosen for automatic reminders, so none are prepared. Open one and tick the box.</p></div>{{end}}
+<ul class="cards">{{range .D.List}}<li class="card"><p><a href="/templates/{{.ID}}">{{.Name}}</a></p><p class="soft small">{{.Subject}}</p>{{if or .Reminder (ne .Lang "en")}}<p class="row">{{if .Reminder}}<span class="tag">Automatic reminders</span>{{end}}{{if ne .Lang "en"}}<span class="tag">{{langname .Lang}}</span>{{end}}</p>{{end}}</li>{{end}}</ul>
+{{if .Admin}}<h2>Add wording</h2><form method="post">{{template "template-fields" (map "Name" (.F "name" "") "Subject" (.F "subject" "") "Body" (.F "body" "") "Placeholders" .D.Placeholders "Langs" .D.Langs "Lang" "en" "Reminder" false)}}<button>Add</button></form>{{end}}
 {{end}}

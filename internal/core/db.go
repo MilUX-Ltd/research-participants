@@ -13,6 +13,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/milux-ltd/research-participants/internal/lang"
 )
 
 //go:embed migrations/*.sql
@@ -34,6 +36,8 @@ type App struct {
 	Keys   *Keys
 	Zone   *time.Location
 	Mailer Mailer // nil when no mail server is configured
+	SSO    *SSO   // nil when single sign-on is not configured
+	Langs  *lang.Set
 	URL    string // public address, without a trailing slash
 	// Networked is true when other computers can reach this server.
 	Networked bool
@@ -70,7 +74,7 @@ func Open(dir, keyFile string) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{DB: db, Keys: keys, Zone: time.UTC}
+	a := &App{DB: db, Keys: keys, Zone: time.UTC, Langs: lang.Load(filepath.Join(dir, "languages"))}
 	if err := a.migrate(keys); err != nil {
 		db.Close()
 		return nil, err

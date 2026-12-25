@@ -24,7 +24,7 @@ jobs:
           test -n "$version"
           if gh release view "v$version" >/dev/null 2>&1; then echo "$version is already published. Add the next version to CHANGELOG.md."; exit 1; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-      - run: go test ./...
+      - run: go test -count=1 ./...
       - run: mac/build.sh "$VERSION" && mac/smoke.sh
       - name: Build for Linux
         run: |

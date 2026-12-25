@@ -1,12 +1,12 @@
-{{define "main"}}{{$x := .D.X}}<h1>{{$x.Name}}</h1><p class="lede pre">{{$x.Description}}</p>
+{{define "main"}}{{$x := .D.X}}<h1>{{.C $x.Name}}</h1><p class="lede pre">{{.C $x.Description}}</p>
 <form method="post">
-{{template "field" (map "Name" "name" "Label" "Your name" "Help" "A nickname or initials will do" "Value" (.F "name" "") "Auto" "name" "Need" true)}}
-{{template "field" (map "Name" "email" "Label" "Email address" "Type" "email" "Value" (.F "email" "") "Auto" "email" "Need" true)}}
-{{template "field" (map "Name" "phone" "Label" "Phone number (optional)" "Type" "tel" "Value" (.F "phone" "") "Auto" "tel")}}
-{{template "field" (map "Name" "role" "Label" "Your role or job (optional)" "Value" (.F "role" ""))}}
-{{template "field" (map "Name" "region" "Label" "Where you are based (optional)" "Help" "A town or region is enough" "Value" (.F "region" ""))}}
-{{template "area" (map "Name" "access_needs" "Label" "Anything you need to take part (optional)" "Help" "Such as step-free access, captions or breaks" "Value" (.F "access_needs" ""))}}
-{{template "ai-question" "ai_ok"}}
-<h2>How your details are used</h2><p class="pre">{{$x.Privacy}}</p>
-<label class="tick"><input type="checkbox" name="agree" required>I have read how my details will be used</label><button>Join</button></form>
+{{template "field" (map "Name" "name" "Label" (.T "Your name") "Help" (.T "A nickname or initials will do") "Value" (.F "name" "") "Auto" "name" "Need" true)}}
+{{template "field" (map "Name" "email" "Label" (.T "Email address") "Type" "email" "Value" (.F "email" "") "Auto" "email" "Need" true)}}
+{{template "field" (map "Name" "phone" "Label" (.T "Phone number (optional)") "Type" "tel" "Value" (.F "phone" "") "Auto" "tel")}}
+{{template "field" (map "Name" "role" "Label" (.T "Your role or job (optional)") "Value" (.F "role" ""))}}
+{{template "field" (map "Name" "region" "Label" (.T "Where you are based (optional)") "Help" (.T "A town or region is enough") "Value" (.F "region" ""))}}
+{{template "area" (map "Name" "access_needs" "Label" (.T "Anything you need to take part (optional)") "Help" (.T "Such as step-free access, captions or breaks") "Value" (.F "access_needs" ""))}}
+{{template "ai-question" (map "V" . "Name" "ai_ok")}}
+<h2>{{.T "How your details are used"}}</h2><p class="pre">{{.C $x.Privacy}}</p>
+<label class="tick"><input type="checkbox" name="agree" required>{{.T "I have read how my details will be used"}}</label><button>{{.T "Join"}}</button></form>
 {{end}}

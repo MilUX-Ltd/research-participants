@@ -2,6 +2,7 @@ package web
 
 import (
 	"archive/zip"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/milux-ltd/research-participants/internal/core"
+	"github.com/milux-ltd/research-participants/internal/lang"
 )
 
 type data = map[string]any
@@ -53,7 +55,11 @@ func (s *Server) routes(mux *http.ServeMux) {
 			http.Redirect(c.w, c.r, "/setup", http.StatusSeeOther)
 			return "", "", nil, err
 		}
-		return "login", "Sign in", nil, nil
+		d := data{}
+		if a.SSO != nil {
+			d["SSO"] = a.SSO.Name
+		}
+		return "login", "Sign in", d, nil
 	}
 	public("/login", login)
 	publicAction("/login", func(c *ctx) (string, error) {
@@ -64,6 +70,52 @@ func (s *Server) routes(mux *http.ServeMux) {
 		s.setCookie(c, token)
 		return "/", nil
 	}, login)
+	const tripCookie = "participants_sso"
+	trip := func(c *ctx, value string, age int) {
+		http.SetCookie(c.w, &http.Cookie{Name: tripCookie, Value: value, Path: "/login/sso", MaxAge: age, HttpOnly: true,
+			Secure: strings.HasPrefix(a.URL, "https://"), SameSite: http.SameSiteLaxMode})
+	}
+	// Both steps are plain visits, so they show the sign-in page again when something is wrong.
+	sso := func(path string, fn func(*ctx) (string, error)) {
+		public(path, func(c *ctx) (string, string, data, error) {
+			if !s.limits.allow("sso " + s.clientIP(c.r)) {
+				return "", "", nil, core.UserErr("Too many attempts. Wait a minute and try again.")
+			}
+			next, err := fn(c)
+			var ue core.UserErr
+			if errors.As(err, &ue) {
+				name, title, d, err := login(c)
+				if err == nil && name != "" {
+					s.render(c, http.StatusUnprocessableEntity, name, title, d, ue.Error())
+				}
+				return "", "", nil, err
+			}
+			if err == nil {
+				http.Redirect(c.w, c.r, next, http.StatusSeeOther)
+			}
+			return "", "", nil, err
+		})
+	}
+	sso("/login/sso", func(c *ctx) (string, error) {
+		to, note, err := a.StartSSO(c)
+		if err == nil {
+			trip(c, note, 600)
+		}
+		return to, err
+	})
+	sso("/login/sso/callback", func(c *ctx) (string, error) {
+		note := ""
+		if k, err := c.r.Cookie(tripCookie); err == nil {
+			note = k.Value
+		}
+		trip(c, "", -1)
+		q := c.r.URL.Query()
+		token, err := a.FinishSSO(c, note, q.Get("state"), q.Get("code"))
+		if err == nil {
+			s.setCookie(c, token)
+		}
+		return "/", err
+	})
 	code := func(c *ctx) (string, string, data, error) {
 		d := data{"First": !c.user.TOTPOn, "Plain": true}
 		if !c.user.TOTPOn {
@@ -114,6 +166,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 			return "", "", nil, err
 		}
 		d["Files"] = len(files)
+		if d["Reminders"], err = a.RemindersWaiting(c, c.who); err != nil {
+			return "", "", nil, err
+		}
 		return "home", "Home", d, nil
 	})
 
@@ -233,13 +288,40 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 	}, panels)
 	panel := func(c *ctx) (string, string, data, error) {
 		x, members, err := a.Panel(c, c.who, c.id("id"))
-		return "panel", x.Name, data{"X": x, "Members": members, "Link": a.URL + "/join/" + x.Token}, err
+		d := data{"X": x, "Members": members, "Link": a.URL + "/join/" + x.Token}
+		if err == nil && c.who.Admin() {
+			w, err := a.PanelWording(c, c.who, x.ID)
+			if err != nil {
+				return "", "", nil, err
+			}
+			d["W"], d["At"] = w, fmt.Sprintf("/panels/%d/languages", x.ID)
+			if d["Rows"], err = s.progress(c, w); err != nil {
+				return "", "", nil, err
+			}
+		}
+		return "panel", x.Name, d, err
 	}
 	page("/panels/{id}", panel)
 	action("/panels/{id}", func(c *ctx) (string, error) {
 		_, err := a.SavePanel(c, c.who, core.Panel{ID: c.id("id"), Name: c.form("name"), Description: c.form("description"), Privacy: c.form("privacy"), Open: c.form("open") == "on"})
 		return fmt.Sprintf("/panels/%d?done=saved", c.id("id")), err
 	}, panel)
+	panelLanguage := func(c *ctx) (string, string, data, error) {
+		w, err := a.PanelWording(c, c.who, c.id("id"))
+		if err != nil {
+			return "", "", nil, err
+		}
+		d := data{"ID": c.id("id")}
+		return "panel_language", "Translate the sign-up page", d, s.translation(c, w, d)
+	}
+	page("/panels/{id}/languages/{code}", panelLanguage)
+	action("/panels/{id}/languages/{code}", func(c *ctx) (string, error) {
+		w, err := a.PanelWording(c, c.who, c.id("id"))
+		if err != nil {
+			return "", err
+		}
+		return c.r.URL.Path + "?done=saved", a.SaveTranslations(c, c.who, w, c.r.PathValue("code"), translated(c))
+	}, panelLanguage)
 	action("/panels/{id}/members", func(c *ctx) (string, error) {
 		in := c.form("remove") == ""
 		return fmt.Sprintf("/panels/%d?done=saved", c.id("id")), a.SetPanelMember(c, c.who, c.id("id"), c.form("participant"), in)
@@ -359,6 +441,114 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		return at(c, "/people?done=added"), a.Screen(c, c.who, st, application(c))
 	}, assisted)
 
+	surveys := tab("surveys", func(c *ctx, st core.Study, d data) (err error) {
+		d["List"], err = a.Surveys(c, c.who, st.ID)
+		return err
+	})
+	page("/studies/{id}/surveys", surveys)
+	action("/studies/{id}/surveys", func(c *ctx) (string, error) {
+		id, err := a.SaveSurvey(c, c.who, core.Survey{StudyID: c.id("id"), Title: c.form("title"), Intro: c.form("intro"), Repeats: c.form("repeats") == "on"})
+		return at(c, fmt.Sprintf("/surveys/%d", id)), err
+	}, surveys)
+	survey := tab("survey", func(c *ctx, st core.Study, d data) error {
+		d["Tab"] = "surveys"
+		v, err := a.Survey(c, c.who, st.ID, c.id("survey"))
+		if err != nil {
+			return err
+		}
+		qs, err := a.SurveyQuestions(c, v.ID)
+		if err != nil {
+			return err
+		}
+		list, err := a.SurveyAnswers(c, c.who, st.ID, v.ID)
+		d["V"], d["Questions"], d["List"], d["Tallies"] = v, qs, list, core.Tallies(qs, list)
+		return err
+	})
+	page("/studies/{id}/surveys/{survey}", func(c *ctx) (string, string, data, error) {
+		// A wildcard fills a whole step of the path, so the CSV file is picked out here.
+		if n, ok := strings.CutSuffix(c.r.PathValue("survey"), ".csv"); ok {
+			id, _ := strconv.ParseInt(n, 10, 64)
+			body, err := a.SurveyCSV(c, c.who, c.id("id"), id)
+			if err == nil {
+				download(c, "text/csv; charset=utf-8", fmt.Sprintf("%s-survey-%d.csv", core.StudyRef(c.id("id")), id), body)
+			}
+			return "", "", nil, err
+		}
+		return survey(c)
+	})
+	surveyAt := func(c *ctx, q string) string { return at(c, fmt.Sprintf("/surveys/%d%s", c.id("survey"), q)) }
+	action("/studies/{id}/surveys/{survey}", func(c *ctx) (string, error) {
+		_, err := a.SaveSurvey(c, c.who, core.Survey{ID: c.id("survey"), StudyID: c.id("id"), Title: c.form("title"), Intro: c.form("intro"), Repeats: c.form("repeats") == "on"})
+		return surveyAt(c, "?done=saved"), err
+	}, survey)
+	action("/studies/{id}/surveys/{survey}/status", func(c *ctx) (string, error) {
+		return surveyAt(c, "?done=saved"), a.SetSurveyStatus(c, c.who, c.id("id"), c.id("survey"), c.form("status"))
+	}, survey)
+	action("/studies/{id}/surveys/{survey}/questions", func(c *ctx) (string, error) {
+		if id := c.num("delete"); id > 0 {
+			return surveyAt(c, "?done=removed"), a.DeleteQuestion(c, c.who, c.id("id"), int64(id))
+		}
+		return surveyAt(c, "?done=added"), a.AddQuestion(c, c.who, core.Question{StudyID: c.id("id"), SurveyID: sql.NullInt64{Int64: c.id("survey"), Valid: true}, Label: c.form("label"),
+			Kind: c.form("kind"), Options: c.form("options"), Required: c.form("required") == "on", Sensitive: c.form("sensitive") == "on"})
+	}, survey)
+	fillSurvey := tab("survey_fill", func(c *ctx, st core.Study, d data) (err error) {
+		d["Tab"], d["Posted"] = "surveys", c.r.PostForm
+		if d["V"], err = a.Survey(c, c.who, st.ID, c.id("survey")); err != nil {
+			return err
+		}
+		if d["Questions"], err = a.SurveyQuestions(c, c.id("survey")); err != nil {
+			return err
+		}
+		people, err := a.People(c, c.who, st.ID)
+		d["Who"] = slices.DeleteFunc(people, func(p core.Person) bool {
+			return p.Consent != "given" || p.Stage == "withdrawn" || p.Status == "erased"
+		})
+		return err
+	})
+	page("/studies/{id}/surveys/{survey}/fill", fillSurvey)
+	action("/studies/{id}/surveys/{survey}/fill", func(c *ctx) (string, error) {
+		st, err := a.Study(c, c.who, c.id("id"))
+		if err != nil {
+			return "", err
+		}
+		pid, err := core.ParseRef("P", c.form("participant"))
+		if err != nil {
+			return "", err
+		}
+		p, err := a.Person(c, c.who, st.ID, pid)
+		if err != nil {
+			return "", err
+		}
+		return surveyAt(c, "?done=saved"), a.AnswerSurvey(c, c.who, st, p, c.id("survey"), answersGiven(c))
+	}, fillSurvey)
+
+	languages := tab("languages", func(c *ctx, st core.Study, d data) error {
+		w, err := a.StudyWording(c, c.who, st.ID)
+		if err != nil {
+			return err
+		}
+		d["W"], d["At"] = w, at(c, "/languages")
+		d["Rows"], err = s.progress(c, w)
+		return err
+	})
+	page("/studies/{id}/languages", languages)
+	language := tab("language", func(c *ctx, st core.Study, d data) error {
+		d["Tab"] = "languages"
+		w, err := a.StudyWording(c, c.who, st.ID)
+		if err != nil {
+			return err
+		}
+		return s.translation(c, w, d)
+	})
+	page("/studies/{id}/languages/{code}", language)
+	action("/studies/{id}/languages/{code}", func(c *ctx) (string, error) {
+		w, err := a.StudyWording(c, c.who, c.id("id"))
+		if err != nil {
+			return "", err
+		}
+		return c.r.URL.Path + "?done=saved", a.SaveTranslations(c, c.who, w, c.r.PathValue("code"), translated(c))
+	}, language)
+
 	consent := tab("consent", func(c *ctx, st core.Study, d data) (err error) {
 		forms, err := a.ConsentForms(c, st.ID)
 		if err != nil {
@@ -437,6 +627,9 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 			return err
 		}
 		d["P"], d["Stages"], d["Link"] = p, core.Stages, ""
+		if p.Lang != "en" {
+			d["Lang"] = a.Langs.Get(p.Lang).Name
+		}
 		if len(p.TokenEnc) > 0 && c.policy.On("public_forms") && p.Status != "erased" {
 			if d["Link"], err = a.Link(c, c.who, st.ID, p.ID); err != nil {
 				return err
@@ -448,6 +641,17 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		}
 		if len(forms) > 0 {
 			d["Form"], d["Posted"] = forms[0], c.r.PostForm
+			offered, err := a.Offered(c, st.Ref(), core.ConsentPart(st, forms))
+			if err != nil {
+				return err
+			}
+			var ls []*lang.Language
+			for _, l := range a.Langs.Others() {
+				if offered[l.Code] != nil {
+					ls = append(ls, l)
+				}
+			}
+			d["Offered"] = ls
 		}
 		return nil
 	})
@@ -473,7 +677,7 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		if method != "in person" && method != "paper form" && method != "spoken" {
 			return "", core.UserErr("Choose how consent was given")
 		}
-		return at2(c, "?done=saved"), a.Decide(c, c.who, st, p, c.num("version"), method, statementAnswers(c), c.form("signature"))
+		return at2(c, "?done=saved"), a.Decide(c, c.who, st, p, c.num("version"), method, statementAnswers(c), c.form("signature"), c.form("lang"))
 	}, person)
 	action("/studies/{id}/people/{pid}/withdraw", func(c *ctx) (string, error) {
 		if _, err := a.Person(c, c.who, c.id("id"), c.id("pid")); err != nil {
@@ -487,7 +691,7 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 			return err
 		}
 		d["People"], err = a.People(c, c.who, st.ID)
-		d["Zone"] = a.Zone.String()
+		d["Zone"], d["Mail"] = a.Zone.String(), a.Mailer != nil
 		return err
 	})
 	page("/studies/{id}/sessions", sessions)
@@ -542,7 +746,7 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		if d["Templates"], err = a.Templates(c); err != nil {
 			return err
 		}
-		d["Template"] = core.Template{}
+		d["Template"] = core.Template{Lang: "en"}
 		if id, _ := strconv.ParseInt(c.r.URL.Query().Get("template"), 10, 64); id > 0 {
 			d["Template"], err = a.Template(c, id)
 		}
@@ -554,7 +758,7 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		if err != nil {
 			return "", err
 		}
-		return at(c, "/messages?done=saved"), a.DraftMessage(c, c.who, c.id("id"), pids, c.form("subject"), c.form("body"))
+		return at(c, "/messages?done=saved"), a.DraftMessage(c, c.who, c.id("id"), pids, c.form("subject"), c.form("body"), c.form("lang"))
 	}, messages)
 	message := tab("message", func(c *ctx, st core.Study, d data) error {
 		m, err := a.Render(c, c.who, st.ID, c.id("msg"))
@@ -628,14 +832,81 @@ func statementAnswers(c *ctx) []string {
 }
 
 func application(c *ctx) core.Application {
-	in := core.Application{Name: c.form("name"), Email: c.form("email"), Phone: c.form("phone"), AI: c.form("ai"), Answers: map[int64][]string{}}
+	return core.Application{Name: c.form("name"), Email: c.form("email"), Phone: c.form("phone"), AI: c.form("ai"), Lang: c.lang.Code, Answers: answersGiven(c)}
+}
+
+// answersGiven reads the answers to a screener or survey, by question.
+func answersGiven(c *ctx) map[int64][]string {
+	in := map[int64][]string{}
 	for k, v := range c.r.PostForm {
 		var id int64
 		if n, _ := fmt.Sscanf(k, "q%d", &id); n == 1 {
-			in.Answers[id] = v
+			in[id] = v
 		}
 	}
 	return in
+}
+
+type languageRow struct {
+	Lang    *lang.Language
+	Missing []int // for each part, how many texts have no translation
+}
+
+// progress says how far each language has got.
+func (s *Server) progress(c *ctx, w core.Wording) ([]languageRow, error) {
+	var rows []languageRow
+	for _, l := range s.App.Langs.Others() {
+		have, err := s.App.Translated(c, w.Owner, l.Code)
+		if err != nil {
+			return nil, err
+		}
+		row := languageRow{Lang: l}
+		for _, p := range w.Parts {
+			row.Missing = append(row.Missing, p.Missing(have))
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+// translation fills in the page for one language, with each text shown once.
+func (s *Server) translation(c *ctx, w core.Wording, d data) error {
+	l := s.App.Langs.Get(c.r.PathValue("code"))
+	if l == lang.English {
+		return core.ErrNotFound
+	}
+	have, err := s.App.Translated(c, w.Owner, l.Code)
+	if err != nil {
+		return err
+	}
+	seen, left := map[string]bool{}, 0
+	var parts []core.Part
+	for _, p := range w.Parts {
+		once := core.Part{Name: p.Name}
+		for _, t := range p.Texts {
+			if !seen[t.Source] {
+				seen[t.Source] = true
+				once.Texts = append(once.Texts, t)
+			}
+		}
+		left += once.Missing(have)
+		if len(once.Texts) > 0 {
+			parts = append(parts, once)
+		}
+	}
+	d["W"], d["Lang"], d["Have"], d["Parts"], d["Left"] = w, l, have, parts, left
+	return nil
+}
+
+func translated(c *ctx) map[string]string {
+	out := map[string]string{}
+	texts := c.r.PostForm["text"]
+	for i, source := range c.r.PostForm["source"] {
+		if i < len(texts) {
+			out[source] = texts[i]
+		}
+	}
+	return out
 }
 
 func (s *Server) publicRoutes(public func(string, pageFunc), action func(string, actionFunc, pageFunc)) {
@@ -646,33 +917,46 @@ func (s *Server) publicRoutes(public func(string, pageFunc), action func(string,
 		}
 		return nil
 	}
-	screen := func(c *ctx) (string, string, data, error) {
+	// screener loads the study behind a screener link and settles the language.
+	screener := func(c *ctx) (core.Study, []core.Question, error) {
 		st, err := a.PublicScreener(c, c.r.PathValue("token"))
 		if err != nil {
-			return "", "", nil, err
-		}
-		if c.r.URL.Query().Has("thanks") {
-			return "thanks", "Thank you", data{"Text": "Your answers have been sent. If you are a match for this study, the research team will be in touch."}, nil
+			return st, nil, err
 		}
 		qs, err := a.Questions(c, st.ID)
+		if err == nil {
+			_, err = c.offer(st.Ref(), c.r.URL.Path, "", core.ScreenerPart(st, qs))
+		}
+		return st, qs, err
+	}
+	screen := func(c *ctx) (string, string, data, error) {
+		st, qs, err := screener(c)
+		if err == nil && c.r.URL.Query().Has("thanks") {
+			c.langs = nil
+			return "thanks", "Thank you", data{"Text": "Your answers have been sent. If you are a match for this study, the research team will be in touch."}, nil
+		}
 		return "screen", st.Title, data{"S": st, "Questions": qs, "Posted": c.r.PostForm}, err
 	}
 	public("/screen/{token}", screen)
 	action("/screen/{token}", func(c *ctx) (string, error) {
-		st, err := a.PublicScreener(c, c.r.PathValue("token"))
+		st, _, err := screener(c)
 		if err != nil {
 			return "", err
 		}
 		if err := agreed(c); err != nil {
 			return "", err
 		}
-		return c.r.URL.Path + "?thanks", a.Screen(c, core.Actor{Name: "visitor", Via: core.ViaPublic}, st, application(c))
+		return c.r.URL.Path + c.keep("?thanks"), a.Screen(c, core.Actor{Name: "visitor", Via: core.ViaPublic}, st, application(c))
 	}, screen)
 
 	join := func(c *ctx) (string, string, data, error) {
 		x, err := a.PublicPanel(c, c.r.PathValue("token"))
+		if err == nil {
+			_, err = c.offer(core.PanelOwner(x.ID), c.r.URL.Path, "", core.PanelPart(x))
+		}
 		if err == nil && c.r.URL.Query().Has("thanks") {
-			return "thanks", "Thank you", data{"Text": "You have joined " + x.Name + ". The research team will be in touch when there is a study that suits you."}, nil
+			c.langs = nil
+			return "thanks", "Thank you", data{"Text": "You have joined. The research team will be in touch when there is a study that suits you."}, nil
 		}
 		return "join", x.Name, data{"X": x}, err
 	}
@@ -687,23 +971,34 @@ func (s *Server) publicRoutes(public func(string, pageFunc), action func(string,
 		}
 		in := identity(c)
 		in.Notes, in.Tags = "", ""
-		return c.r.URL.Path + "?thanks", a.JoinPanel(c, x, in)
+		return c.r.URL.Path + c.keep("?thanks"), a.JoinPanel(c, x, in)
 	}, join)
 
-	mine := func(c *ctx) (string, string, data, error) {
+	// own loads the study and person behind a personal link and settles the language.
+	own := func(c *ctx) (core.Study, core.Person, []core.ConsentForm, error) {
 		st, p, err := a.ByLink(c, c.r.PathValue("token"))
 		if err != nil {
-			return "", "", nil, err
+			return st, p, nil, err
 		}
-		d := data{"S": st, "P": p, "Path": "/p/" + c.r.PathValue("token"), "Posted": c.r.PostForm, "Open": st.Status == "recruiting" || st.Status == "fieldwork"}
 		forms, err := a.ConsentForms(c, st.ID)
+		if err == nil {
+			_, err = c.offer(st.Ref(), "/p/"+c.r.PathValue("token"), p.Lang, core.ConsentPart(st, forms))
+		}
+		return st, p, forms, err
+	}
+	mine := func(c *ctx) (string, string, data, error) {
+		st, p, forms, err := own(c)
 		if err != nil {
 			return "", "", nil, err
 		}
+		d := data{"S": st, "P": p, "Path": c.base, "Q": c.keep(""), "Posted": c.r.PostForm, "Open": st.Status == "recruiting" || st.Status == "fieldwork"}
 		if len(forms) > 0 {
 			d["Form"] = forms[0]
 		}
 		if d["Booked"], err = a.PersonSlots(c, st.ID, p.ID); err != nil {
+			return "", "", nil, err
+		}
+		if d["Surveys"], err = a.OpenSurveys(c, st, p); err != nil {
 			return "", "", nil, err
 		}
 		d["Slots"], err = a.OpenSlots(c, st.ID)
@@ -713,16 +1008,16 @@ func (s *Server) publicRoutes(public func(string, pageFunc), action func(string,
 	// self runs an action as the participant who holds the link.
 	self := func(fn func(*ctx, core.Actor, core.Study, core.Person) (string, error)) actionFunc {
 		return func(c *ctx) (string, error) {
-			st, p, err := a.ByLink(c, c.r.PathValue("token"))
+			st, p, _, err := own(c)
 			if err != nil {
 				return "", err
 			}
 			q, err := fn(c, core.Actor{Name: p.Ref(), Via: core.ViaParticipant}, st, p)
-			return "/p/" + c.r.PathValue("token") + q, err
+			return "/p/" + c.r.PathValue("token") + c.keep(q), err
 		}
 	}
 	action("/p/{token}/consent", self(func(c *ctx, who core.Actor, st core.Study, p core.Person) (string, error) {
-		return "?done=agreed", a.Decide(c, who, st, p, c.num("version"), "online", statementAnswers(c), c.form("signature"))
+		return "?done=agreed", a.Decide(c, who, st, p, c.num("version"), "online", statementAnswers(c), c.form("signature"), c.lang.Code)
 	}), mine)
 	action("/p/{token}/book", self(func(c *ctx, who core.Actor, st core.Study, p core.Person) (string, error) {
 		return "?done=booked", a.Book(c, who, p, int64(c.num("slot")))
@@ -733,8 +1028,27 @@ func (s *Server) publicRoutes(public func(string, pageFunc), action func(string,
 		}
 		return "?done=withdrawn", a.Withdraw(c, who, st.ID, p.ID)
 	}), mine)
-	public("/p/{token}/session.ics", func(c *ctx) (string, string, data, error) {
+	survey := func(c *ctx) (string, string, data, error) {
 		st, p, err := a.ByLink(c, c.r.PathValue("token"))
+		if err != nil {
+			return "", "", nil, err
+		}
+		v, err := a.OpenSurvey(c, st, p, c.id("survey"))
+		if err != nil {
+			return "", "", nil, err
+		}
+		qs, err := a.SurveyQuestions(c, v.ID)
+		if err == nil {
+			_, err = c.offer(st.Ref(), c.r.URL.Path, p.Lang, core.SurveyPart(v, qs))
+		}
+		return "survey", v.Title, data{"V": v, "Questions": qs, "Path": "/p/" + c.r.PathValue("token"), "Q": c.keep(""), "Posted": c.r.PostForm}, err
+	}
+	public("/p/{token}/survey/{survey}", survey)
+	action("/p/{token}/survey/{survey}", self(func(c *ctx, who core.Actor, st core.Study, p core.Person) (string, error) {
+		return "?done=agreed", a.AnswerSurvey(c, who, st, p, c.id("survey"), answersGiven(c))
+	}), survey)
+	public("/p/{token}/session.ics", func(c *ctx) (string, string, data, error) {
+		st, p, _, err := own(c)
 		if err != nil {
 			return "", "", nil, err
 		}
@@ -742,18 +1056,22 @@ func (s *Server) publicRoutes(public func(string, pageFunc), action func(string,
 		if err != nil || len(slots) == 0 {
 			return "", "", nil, core.ErrNotFound
 		}
-		download(c, "text/calendar; charset=utf-8", "session.ics", calendar(st, slots[0]))
+		title := st.Title
+		if t := c.words[title]; t != "" {
+			title = t
+		}
+		download(c, "text/calendar; charset=utf-8", "session.ics", calendar(c.lang.T("Research session")+": "+title, slots[0]))
 		return "", "", nil, nil
 	})
 }
 
-func calendar(st core.Study, x core.SlotView) string {
+func calendar(summary string, x core.SlotView) string {
 	esc := strings.NewReplacer("\\", "\\\\", ";", "\\;", ",", "\\,", "\r", "", "\n", "\\n")
 	const f = "20060102T150405Z"
 	lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MilUX//Research Participants//EN", "BEGIN:VEVENT",
 		fmt.Sprintf("UID:session-%d-%s@research-participants", x.ID, x.StartsAt), "DTSTAMP:" + time.Now().UTC().Format(f),
 		"DTSTART:" + x.Start().Format(f), "DTEND:" + x.Start().Add(time.Duration(x.Minutes)*time.Minute).Format(f),
-		"SUMMARY:" + esc.Replace("Research session: "+st.Title), "LOCATION:" + esc.Replace(x.Location), "END:VEVENT", "END:VCALENDAR"}
+		"SUMMARY:" + esc.Replace(summary), "LOCATION:" + esc.Replace(x.Location), "END:VEVENT", "END:VCALENDAR"}
 	var b strings.Builder
 	for _, l := range lines {
 		// RFC 5545 folds lines at 75 octets.
@@ -848,7 +1166,11 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 
 	users := admin(func(c *ctx) (string, string, data, error) {
 		list, err := a.Users(c, c.who)
-		return "users", "Team", data{"List": list}, err
+		d := data{"List": list, "SSO": a.SSO != nil, "PasswordHelp": "At least 12 characters. Give it to them in person or by phone."}
+		if a.SSO != nil {
+			d["PasswordHelp"] = "At least 12 characters. Leave it empty if they will sign in with " + a.SSO.Name + "."
+		}
+		return "users", "Team", d, err
 	})
 	page("/users", users)
 	action("/users", func(c *ctx) (string, error) {
@@ -900,11 +1222,12 @@ func (s *Server) recordRoutes(page func(string, pageFunc), action func(string, a
 
 	templates := func(c *ctx) (string, string, data, error) {
 		list, err := a.Templates(c)
-		return "templates", "Message wording", data{"List": list, "Placeholders": strings.Join(core.Placeholders, ", ")}, err
+		return "templates", "Message wording", data{"List": list, "Placeholders": strings.Join(core.Placeholders, ", "), "Langs": a.Langs.Others(),
+			"HasReminder": c.policy.Get("reminders") == core.Off || slices.ContainsFunc(list, func(t core.Template) bool { return t.Reminder && t.Lang == "en" })}, err
 	}
 	page("/templates", templates)
 	read := func(c *ctx) core.Template {
-		return core.Template{ID: c.id("id"), Name: c.form("name"), Subject: c.form("subject"), Body: c.form("body")}
+		return core.Template{ID: c.id("id"), Name: c.form("name"), Subject: c.form("subject"), Body: c.form("body"), Lang: c.form("lang"), Reminder: c.form("reminder") == "on"}
 	}
 	action("/templates", func(c *ctx) (string, error) {
 		_, err := a.SaveTemplate(c, c.who, read(c))
@@ -912,7 +1235,7 @@ func (s *Server) recordRoutes(page func(string, pageFunc), action func(string, a
 	}, templates)
 	template := func(c *ctx) (string, string, data, error) {
 		t, err := a.Template(c, c.id("id"))
-		return "template", t.Name, data{"T": t, "Placeholders": strings.Join(core.Placeholders, ", ")}, err
+		return "template", t.Name, data{"T": t, "Placeholders": strings.Join(core.Placeholders, ", "), "Langs": a.Langs.Others()}, err
 	}
 	page("/templates/{id}", template)
 	action("/templates/{id}", func(c *ctx) (string, error) {

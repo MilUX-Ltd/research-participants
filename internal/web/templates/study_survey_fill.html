@@ -1,0 +1,4 @@
+{{define "main"}}{{template "study-head" .}}{{$v := .D.V}}<h2>{{$v.Title}}: fill it in with someone</h2>
+{{if .D.Who}}<form method="post"><div class="field"><label for="participant">Who is answering?</label><select id="participant" name="participant">{{$w := .F "participant" ""}}{{range .D.Who}}<option value="{{.Ref}}"{{if eq .Ref $w}} selected{{end}}>{{or .Name .Ref}}</option>{{end}}</select></div>
+{{template "questions" .}}<button>Save their answers</button></form>{{else}}<p>Nobody in this study has agreed to take part yet.</p>{{end}}
+{{end}}

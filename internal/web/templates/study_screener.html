@@ -11,12 +11,5 @@
 <td><form class="cell" method="post"><button class="quiet slim" name="delete" value="{{.ID}}">Remove<span class="skip"> {{.Label}}</span></button></form></td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="soft">No questions yet. Ask only what you need to choose people.</p>{{end}}
 <h2>Add a question</h2>
-<form method="post">
-{{template "field" (map "Name" "label" "Label" "Question" "Value" (.F "label" "") "Need" true)}}
-<div class="field"><label for="kind">Kind of answer</label>{{$k := .F "kind" "single"}}<select id="kind" name="kind"><option value="single"{{if eq $k "single"}} selected{{end}}>Choose one</option><option value="multiple"{{if eq $k "multiple"}} selected{{end}}>Choose any</option><option value="number"{{if eq $k "number"}} selected{{end}}>A number</option><option value="text"{{if eq $k "text"}} selected{{end}}>Free text</option></select></div>
-{{template "area" (map "Name" "options" "Label" "Choices" "Help" "One on each line. Leave empty for numbers and free text." "Value" (.F "options" ""))}}
-{{template "area" (map "Name" "accept" "Label" "Answers that qualify" "Help" "One on each line, copied from the choices. For a number, a range such as 18-65. Leave empty to accept any answer." "Value" (.F "accept" ""))}}
-<label class="tick"><input type="checkbox" name="required" checked>People must answer this</label>
-{{if .Policy.On "sensitive_questions"}}<label class="tick"><input type="checkbox" name="sensitive"><span>This asks for sensitive data<span class="help">Health, ethnicity, religion, politics, sexuality, biometrics or trade union membership. AI never sees the answers.</span></span></label>{{else}}<p class="soft small">Sensitive questions, such as health or ethnicity, are switched off.</p>{{end}}
-<button>Add the question</button></form>
+<form method="post">{{template "question-fields" (map "V" . "Screener" true)}}<button>Add the question</button></form>
 {{end}}

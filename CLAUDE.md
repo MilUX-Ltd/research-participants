@@ -18,7 +18,7 @@ Nothing from MilUX's vault, its clients, or defence work that is not already pub
 ## Checks
 
 ```sh
-gofmt -l . && go vet ./... && go test ./...
+gofmt -l . && go vet ./... && go test -count=1 ./...
 ```
 
 ## Where things go

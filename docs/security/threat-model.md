@@ -1,6 +1,6 @@
 # Threat model and known risks
 
-Written for 0.1.0, updated for 0.2.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
+Written for 0.1.0, updated for 0.3.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
 
 ## What we protect
 
@@ -12,6 +12,7 @@ Who the participants are, what they said, and the fact that they took part. For 
 2. An assistant to the MCP connector. Its model may run anywhere, and may be misled by text it reads.
 3. The program to its files.
 4. The program to a mail server, if there is one.
+5. The program to a single sign-on provider, if there is one. It is trusted to say who someone is, and not what they may do.
 
 ## Threats and answers
 
@@ -20,6 +21,8 @@ Who the participants are, what they said, and the fact that they took part. For 
 | Files or backup copied | AES-256-GCM on identifying fields, bound to the record; key in a separate file | AT-03, AT-15 |
 | Password guessing | Argon2id; lockout after ten failures; 30 form posts a minute for each address; second step on networked servers | AT-14, AT-21 |
 | Stolen session | Cookie is HttpOnly, SameSite and, over HTTPS, Secure; idle and 12-hour limits; only a hash is stored | |
+| Someone signs in as a colleague through single sign-on | Signature, audience, state, nonce and PKCE checked; only accounts an administrator added; tied to one identity after first use; unchecked addresses refused | AT-32 |
+| Provider skips the second step | The kit asks for its own unless an administrator chooses to rely on the provider | AT-33 |
 | Forged request from another site | Origin checks on every change; unknown host names refused | AT-14 |
 | Script injection | Escaped templates; no JavaScript; strict content security policy | AT-14 |
 | Researcher reaches another team's people | Checked in one place, below both the web and the connector; "not found" for both missing and hidden | AT-04, AT-11, AT-18 |
@@ -28,6 +31,9 @@ Who the participants are, what they said, and the fact that they took part. For 
 | Assistant is misled into harm | It cannot send, erase, export or change controls; changes wait for a person under two of three presets | AT-10 |
 | Stranger uses a public form to learn who is known | Same answer whether or not the address is known | |
 | Stranger edits someone through a public form | A known record is never overwritten; a "yes" to AI is ignored, a "no" is honoured | |
+| Someone agrees to a form whose translation is out of date | A page is offered only when all of its current English is translated; consent keeps the words shown | AT-34 |
+| Reminders reach someone who has withdrawn, or go twice | Checked again when each is written; claimed before sending; sending needs two controls | AT-30, AT-31 |
+| Survey answers outlive consent, or reach AI | Deleted on withdrawal and erasure; their own control; sensitive answers never shared | AT-36 |
 | Recordings outlive consent or erasure | Files listed in the kit become due on withdrawal, purge or erasure, and stay on the retention page until someone settles them | AT-23 |
 | New records leak to assistants | No connector tool reads files, contacts, requests or wording; core refuses them too | AT-24 |
 | Log altered to hide something | Each entry is chained with a keyed hash; the database refuses edits | AT-13 |
@@ -45,4 +51,7 @@ Who the participants are, what they said, and the fact that they took part. For 
 | Someone can lock an account by guessing wrongly | Lasts 15 minutes. Limit who can reach the server |
 | Role, affiliation, region, tags, study titles and session places are not encrypted | They are needed for searching, or are not about one person. Do not put names in them |
 | A file nobody listed is never flagged, and "deleted" is someone's word | The kit does not open or delete files held elsewhere |
+| A session outlives a block at the single sign-on provider | The provider is asked only at sign-in. Disable the person in the kit as well |
+| With `PARTICIPANTS_OIDC_TRUST_EMAIL` on, whoever controls addresses at the provider can claim an account that has not been used yet | Some providers do not say whether an address was checked. Off unless you set it |
+| Text in a language file or a translation may be wrong | The kit checks for gaps, not meaning. Have it read by someone fluent |
 | The Mac app is not notarised | [Issue 13](https://github.com/MilUX-Ltd/research-participants/issues/13). Check the download against its published hash |

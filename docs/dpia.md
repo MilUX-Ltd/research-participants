@@ -10,13 +10,15 @@ Copy this and finish it with your data protection lead. It covers what the kit d
 | Role, affiliation, region, tags | To choose people | Database | Held against a participant number, not encrypted |
 | Screener answers, some of which may be special category | To choose people | Database | Encrypted fields; sensitive answers are never given to AI |
 | Consent decisions and signatures | To show that consent was given | Database | Decisions in clear, signatures encrypted |
+| Survey and diary answers, some of which may be special category | The research itself | Database | Encrypted fields; sensitive answers are never given to AI; deleted when someone withdraws |
+| Language used, and the consent wording seen in it | To show that consent was informed | Database | Not encrypted |
 | Sessions, incentives, messages | To run the research | Database | Message text encrypted |
 | Where recordings and files are kept | To find and delete them | Database | Location encrypted, and removed once the file is marked as deleted |
 | Notes of calls and meetings; data requests | To keep people informed and answer them in time | Database | Notes encrypted |
-| Team names, emails, password hashes | Access | Database | Argon2id for passwords |
+| Team names, emails, password hashes, single sign-on identity | Access | Database | Argon2id for passwords |
 | Audit log | Accountability | Database | Participant numbers only; chained so that changes show |
 
-The kit sets one cookie, for signing in. It has no analytics and contacts no outside service, apart from a mail server if you set one up.
+The kit sets one cookie, for signing in, and a second for a few minutes during single sign-on. It has no analytics and contacts no outside service, apart from a mail server or sign-on provider if you set one up.
 
 - Controller: *[your organisation]*
 - Processors: *[whoever hosts the machine; your mail provider; whoever runs the model behind any AI assistant]*

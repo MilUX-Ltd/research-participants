@@ -7,10 +7,12 @@ The government preset is a strict place to start. This page says what it does, h
 - No AI assistant can connect.
 - No public web forms and no email. You fill in screeners and consent with the participant, and send messages from your own system.
 - A study cannot recruit until it has a purpose, a lawful basis, an ethics decision with its reference, a gatekeeper and a published consent form.
-- Sensitive screener questions are off.
+- Sensitive questions are off.
 - An administrator approves each incentive.
 - Researchers see only their own studies, and cannot export identifiable data.
 - Someone who has just taken part rests for 30 days before another study.
+- A reminder is prepared before each session, for someone to send.
+- If you set up single sign-on, only administrators can still use a password, and the kit asks for its own second step unless your provider says it did.
 - Records come up for review after 12 months, and people are signed out after 15 idle minutes.
 - A second sign-in step is needed whenever other computers can reach the kit.
 
@@ -35,7 +37,7 @@ Use your department's own consent form and participant information. The starting
 - It is meant for personal data at OFFICIAL. **Do not put anything classified above that in it**, including in notes, study titles and locations.
 - Participants' links to defence can be sensitive in themselves. So can a list of them. Think about aggregation as well as each record.
 - Turn on full disk encryption. Keep the key file on a different disk or in your secrets store if you can.
-- The kit makes no outbound connections, except to a mail server if you set one up.
+- The kit makes no outbound connections, except to a mail server or a single sign-on provider if you set one up.
 
 ## If you want AI
 
