@@ -1,7 +1,8 @@
 name: Release
+# A person starts this from the Actions page, on main. The newest version in the
+# changelog is built, tagged and published. An existing version is refused.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
   id-token: write
@@ -9,6 +10,7 @@ permissions:
 # Standard runners only: they are free for a public repository.
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -16,7 +18,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version-file: go.mod }
-      - run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Find the version
+        run: |
+          version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' CHANGELOG.md | head -1)
+          test -n "$version"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "$version is already published. Add the next version to CHANGELOG.md."; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - run: go test ./...
       - run: mac/build.sh "$VERSION" && mac/smoke.sh
       - name: Build for Linux
@@ -36,4 +43,4 @@ jobs:
       - name: Publish
         run: |
           awk -v v="## $VERSION" 'index($0, v) == 1 {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/release/* --title "$VERSION" --notes-file notes.md --verify-tag
+          gh release create "v$VERSION" dist/release/* --title "$VERSION" --notes-file notes.md --target "$GITHUB_SHA"

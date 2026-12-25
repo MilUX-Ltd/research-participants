@@ -11,4 +11,4 @@ What the kit promises to stay the same between releases. A change here that brea
 - **Import and export**: the CSV columns and the JSON export.
 - **Links already sent out**: `/p/…`, `/screen/…` and `/join/…`.
 
-Words we use: a **participant** is a person in the kit; **people** in a study are the participants added to it; a **panel** is a standing group; a **session** is a booked time; a **suggestion** is an assistant's change waiting for a person; a **control** is one setting in Data and AI controls.
+Words we use: a **participant** is a person in the kit; **people** in a study are the participants added to it; a **panel** is a standing group; a **session** is a booked time; a **suggestion** is an assistant's change waiting for a person; a **file** is a record of where something is kept outside the kit; **wording** is approved text for a message; a **control** is one setting in Data and AI controls.

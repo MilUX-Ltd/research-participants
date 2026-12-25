@@ -10,6 +10,7 @@ The government preset is a strict place to start. This page says what it does, h
 - Sensitive screener questions are off.
 - An administrator approves each incentive.
 - Researchers see only their own studies, and cannot export identifiable data.
+- Someone who has just taken part rests for 30 days before another study.
 - Records come up for review after 12 months, and people are signed out after 15 idle minutes.
 - A second sign-in step is needed whenever other computers can reach the kit.
 
@@ -18,7 +19,7 @@ The government preset is a strict place to start. This page says what it does, h
 | Guidance | In the kit | Left to you |
 | --- | --- | --- |
 | [Collect the minimum, and keep consent matched to the data](https://www.gov.uk/service-manual/user-research/managing-user-research-data-participant-privacy) | Few required fields; consent held against the participant number | What you write in notes |
-| Find and delete one participant's data on request | Export and erase on each person's page | Recordings, transcripts and backups held elsewhere |
+| Find and delete one participant's data on request | Export and erase on each person's page; a list of files held elsewhere; a register of requests | Deleting the files themselves, and backups |
 | Delete contact details once you no longer need them | Review dates and a retention page | Deciding, and acting on it |
 | [Recruit through the chain of command or a sponsor](https://www.digital.mod.uk/service-manual/ethics/before-you-meet-with-people) | Gatekeeper approval recorded before recruiting | Getting it |
 | Taking part must be voluntary | Consent and withdrawal records; withdrawal frees any booking | Making sure rank or role puts no pressure on anyone |

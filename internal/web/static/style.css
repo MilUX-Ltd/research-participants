@@ -66,6 +66,7 @@ input[type=checkbox], input[type=radio] { width: 1.375rem; height: 1.375rem; mar
 .inline { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end }
 .inline .field { margin: 0; flex: 1 1 11rem }
 .inline button { flex: none }
+.inline + .field { margin-top: 1.25rem }
 .cell { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: 0 }
 .cell select, .cell input { width: auto; margin: 0; padding: .375rem .5rem; font-size: .9375rem; max-width: 11rem }
 

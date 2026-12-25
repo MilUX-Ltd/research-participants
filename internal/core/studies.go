@@ -501,8 +501,9 @@ func (a *App) Person(ctx context.Context, who Actor, studyID, pid int64) (Person
 	return p, a.openPerson(&p, a.seesContact(who, policy))
 }
 
-// AddPerson puts an existing participant into a study.
-func (a *App) AddPerson(ctx context.Context, who Actor, studyID int64, ref string) error {
+// AddPerson puts an existing participant into a study. Only an administrator, in
+// person, can use anyway to add someone who is still resting after another study.
+func (a *App) AddPerson(ctx context.Context, who Actor, studyID int64, ref string, anyway bool) error {
 	s, err := a.Study(ctx, who, studyID)
 	if err != nil {
 		return err
@@ -525,15 +526,26 @@ func (a *App) AddPerson(ctx context.Context, who Actor, studyID int64, ref strin
 	if s.Status == "closed" {
 		return UserErr("This study is closed")
 	}
+	policy, err := a.Policy(ctx)
+	if err != nil {
+		return err
+	}
+	rest, err := a.restedOn(ctx, policy, studyID, id)
+	if err != nil {
+		return err
+	}
+	if rest != "" && !(anyway && who.Admin() && who.Via == ViaWeb) {
+		return UserErr(p.Ref() + " took part in a study recently and is resting until " + rest + ". An administrator can add them sooner.")
+	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO study_people(study_id,participant_id,added_at) VALUES(?,?,?)", studyID, id, now())
-		if err != nil {
-			return err
+		ok, err := a.joinStudy(ctx, tx, who, s, id)
+		if err == nil && !ok {
+			err = UserErr(p.Ref() + " is already in this study")
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return UserErr(p.Ref() + " is already in this study")
+		if err == nil && rest != "" {
+			err = a.audit(ctx, tx, who, "study.rest_override", p.Ref(), s.Ref())
 		}
-		return a.audit(ctx, tx, who, "study.add_person", p.Ref(), s.Ref())
+		return err
 	})
 }
 

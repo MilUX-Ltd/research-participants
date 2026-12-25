@@ -77,7 +77,7 @@
 {{define "study-head"}}{{with .D.S}}<p class="small"><a href="/studies">Studies</a></p>
 <div class="head"><h1>{{.Title}}</h1><div class="row"><span class="mono soft">{{.Ref}}</span>{{template "tag" .Status}}</div></div>
 {{$b := printf "/studies/%d" .ID}}<nav class="tabs" aria-label="Study">
-{{range list "overview" "screener" "consent" "people" "sessions" "incentives" "messages"}}<a href="{{$b}}{{if ne . "overview"}}/{{.}}{{end}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{words .}}</a>
+{{range list "overview" "screener" "consent" "people" "sessions" "files" "incentives" "messages"}}<a href="{{$b}}{{if ne . "overview"}}/{{.}}{{end}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{words .}}</a>
 {{end}}</nav>{{end}}{{end}}
 
 {{define "study-list"}}{{if .}}<ul class="cards">{{range .}}<li class="card"><p><a href="/studies/{{.ID}}">{{.Title}}</a></p>
@@ -91,3 +91,8 @@
 {{template "field" (map "Name" "method" "Label" "Method" "Help" "For example: interviews, usability tests, a diary study" "Value" .Method)}}
 {{template "field" (map "Name" "target" "Label" "How many people do you need?" "Value" .Target "Class" "short")}}
 {{template "select" (map "Name" "lawful_basis" "Label" "Lawful basis" "Help" "Under UK GDPR. Your data protection lead can advise." "Options" .Bases "Value" .Basis)}}{{end}}
+
+{{define "settle-file"}}<form class="inline" method="post" action="/studies/{{.StudyID}}/files/{{.ID}}"><button class="danger slim" name="do" value="deleted">It has been deleted<span class="skip">, file {{.ID}}</span></button><div class="field"><label for="f{{.ID}}">Or keep it until</label><input id="f{{.ID}}" type="date" name="delete_by"></div><button class="quiet slim" name="do" value="keep">Keep<span class="skip"> file {{.ID}}</span></button></form>{{end}}
+
+{{define "template-fields"}}{{template "field" (map "Name" "name" "Label" "Name" "Value" .Name "Need" true)}}{{template "field" (map "Name" "subject" "Label" "Subject" "Value" .Subject "Need" true)}}
+{{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .Placeholders) "Value" .Body "Need" true)}}{{end}}

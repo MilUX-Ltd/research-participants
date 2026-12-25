@@ -336,10 +336,16 @@ func (a *App) Erase(ctx context.Context, who Actor, id int64, confirm string) er
 			"UPDATE incentives SET reference='' WHERE participant_id=?",
 			"DELETE FROM messages WHERE participant_id=?",
 			"DELETE FROM panel_members WHERE participant_id=?",
+			"DELETE FROM contacts WHERE participant_id=?",
+			"UPDATE requests SET note_enc=NULL WHERE participant_id=?",
 		} {
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
 				return err
 			}
+		}
+		// Files are kept elsewhere, so where they are is held until someone deletes them.
+		if err := filesDueNow(ctx, tx, "participant_id=?", id); err != nil {
+			return err
 		}
 		if err := a.scrubProposals(ctx, tx, p.Ref()); err != nil {
 			return err
@@ -358,6 +364,7 @@ type ExportStudy struct {
 	Sessions   []SlotView     `json:"sessions"`
 	Incentives []IncentiveRow `json:"incentives"`
 	Messages   []MessageView  `json:"messages"`
+	Files      []FileLink     `json:"files_held_elsewhere"`
 }
 
 type Export struct {
@@ -373,6 +380,8 @@ type Export struct {
 	Created      string        `json:"created"`
 	ReviewDue    string        `json:"review_due"`
 	Panels       []string      `json:"panels"`
+	Contacts     []Contact     `json:"other_contact"`
+	Requests     []DataRequest `json:"data_requests"`
 	Studies      []ExportStudy `json:"studies"`
 }
 
@@ -394,6 +403,12 @@ func (a *App) Export(ctx context.Context, who Actor, id int64) (Export, error) {
 	for _, x := range panels {
 		out.Panels = append(out.Panels, x.Name)
 	}
+	if out.Contacts, err = a.Contacts(ctx, who, id); err != nil {
+		return out, err
+	}
+	if out.Requests, err = a.requests(ctx, "participant_id=?", id); err != nil {
+		return out, err
+	}
 	studies, err := a.ParticipantStudies(ctx, who, id)
 	if err != nil {
 		return out, err
@@ -414,6 +429,9 @@ func (a *App) Export(ctx context.Context, who Actor, id int64) (Export, error) {
 			return out, err
 		}
 		if es.Messages, err = a.messages(ctx, "study_id=? AND participant_id=?", s.ID, id); err != nil {
+			return out, err
+		}
+		if es.Files, err = a.files(ctx, "study_id=? AND participant_id=?", s.ID, id); err != nil {
 			return out, err
 		}
 		out.Studies = append(out.Studies, es)
@@ -501,15 +519,20 @@ func (a *App) ExportCSV(ctx context.Context, who Actor, w io.Writer) error {
 	for _, p := range list {
 		row := []string{p.Ref(), p.Name, p.Email, p.Phone, p.Role, p.Affiliation, p.Region, p.Tags, p.AccessNeeds, p.Notes, p.AIOk}
 		for i, v := range row {
-			// A leading = + - or @ would run as a formula when opened in a spreadsheet.
-			if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
-				row[i] = "'" + v
-			}
+			row[i] = safeCell(v)
 		}
 		c.Write(row)
 	}
 	c.Flush()
 	return c.Error()
+}
+
+// safeCell stops a leading = + - or @ running as a formula when opened in a spreadsheet.
+func safeCell(v string) string {
+	if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
+		return "'" + v
+	}
+	return v
 }
 
 type Panel struct {

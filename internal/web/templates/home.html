@@ -1,5 +1,5 @@
 {{define "main"}}<div class="head"><h1>Your studies</h1><a class="button" href="/studies/new">Start a study</a></div>
-{{if or .Waiting .D.Due}}<div class="note">{{if .Waiting}}<p><a href="/proposals">{{.Waiting}} AI suggestion{{if ne .Waiting 1}}s{{end}} waiting for a decision</a></p>{{end}}{{if .D.Due}}<p><a href="/retention">{{.D.Due}} record{{if ne .D.Due 1}}s{{end}} due for a retention review</a></p>{{end}}</div>{{end}}
+{{if or .Waiting .D.Due .D.Requests .D.Files}}<div class="note">{{if .Waiting}}<p><a href="/proposals">{{.Waiting}} AI suggestion{{if ne .Waiting 1}}s{{end}} waiting for a decision</a></p>{{end}}{{if .D.Due}}<p><a href="/retention">{{.D.Due}} record{{if ne .D.Due 1}}s{{end}} due for a retention review</a></p>{{end}}{{with .D.Requests}}<p><a href="/requests">{{len .}} data request{{if ne (len .) 1}}s{{end}} to answer</a>, the first by {{day (index . 0).DueAt}}</p>{{end}}{{if .D.Files}}<p><a href="/retention#files">{{.D.Files}} file{{if ne .D.Files 1}}s{{end}} to delete</a></p>{{end}}</div>{{end}}
 {{template "study-list" .D.Studies}}
 <h2>Next sessions</h2>
 {{if .D.Sessions}}<div class="scroll"><table><thead><tr><th>When</th><th>Study</th><th>Where</th><th>Who</th></tr></thead><tbody>

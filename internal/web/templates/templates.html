@@ -1,0 +1,4 @@
+{{define "main"}}<p class="small"><a href="/settings">Settings</a></p><h1>Message wording</h1><p class="lede">Text to start a message from. Each message can still be changed before it is saved.</p>
+<ul class="cards">{{range .D.List}}<li class="card"><p><a href="/templates/{{.ID}}">{{.Name}}</a></p><p class="soft small">{{.Subject}}</p></li>{{end}}</ul>
+{{if .Admin}}<h2>Add wording</h2><form method="post">{{template "template-fields" (map "Name" (.F "name" "") "Subject" (.F "subject" "") "Body" (.F "body" "") "Placeholders" .D.Placeholders)}}<button>Add</button></form>{{end}}
+{{end}}

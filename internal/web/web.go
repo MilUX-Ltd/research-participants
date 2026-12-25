@@ -211,6 +211,7 @@ func (s *Server) render(c *ctx, status int, name, title string, data map[string]
 var doneText = map[string]string{
 	"saved": "Saved.", "added": "Added.", "removed": "Removed.", "sent": "Sent.", "erased": "Erased. This cannot be undone.",
 	"approved": "Approved, and the change has been made.", "rejected": "Turned down. Nothing changed.", "withdrawn": "Withdrawn.",
+	"copied": "Copied as a draft. Check the consent form, and record new ethics and gatekeeper decisions.", "requested": "Recorded. An administrator can see it under Data requests.",
 	"agreed": "Your answers are saved.", "booked": "Your session is booked.",
 }
 

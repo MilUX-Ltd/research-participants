@@ -1,0 +1,8 @@
+{{define "main"}}<p class="small"><a href="/settings">Settings</a></p><h1>Data requests</h1><p class="lede">People asking to use their rights over their own data. You normally have one calendar month to answer.</p>
+{{range .D.List}}<div class="card"><p class="row"><strong>{{words .Kind}}</strong> <a class="mono" href="/participants/{{.Participant}}">{{.Ref}}</a>{{if .Outcome}}{{template "tag" .Outcome}}{{else if .Overdue}}<span class="tag bad">Overdue</span>{{else}}<span class="tag">Open</span>{{end}}</p>
+<p class="small soft">Received {{day .ReceivedAt}}, recorded by {{.Author}}. {{if .Outcome}}Closed {{day .ClosedAt}}.{{else}}Answer by {{day .DueAt}}.{{end}}</p>
+{{with .Note}}<p class="pre">{{.}}</p>{{end}}
+{{if not .Outcome}}<form class="inline" method="post" action="/requests/{{.ID}}"><div class="field"><label for="n{{.ID}}">What was done, or why it was refused</label><input id="n{{.ID}}" name="note"></div><button class="slim" name="outcome" value="done">Done<span class="skip">, request {{.ID}}</span></button><button class="quiet slim" name="outcome" value="refused">Refused<span class="skip">, request {{.ID}}</span></button></form>{{end}}</div>
+{{else}}<div class="card"><p>No requests.</p><p>Record one on the person's page when they ask.</p></div>{{end}}
+<p class="small">The Information Commissioner's Office explains <a href="https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/">each right and its time limit</a>.</p>
+{{end}}

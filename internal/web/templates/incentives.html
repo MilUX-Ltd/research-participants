@@ -1,0 +1,6 @@
+{{define "main"}}<p class="small"><a href="/settings">Settings</a></p><div class="head"><h1>Incentives</h1>{{if .D.List}}<a class="button quiet" href="/incentives.csv">Download as CSV</a>{{end}}</div>
+<p class="lede">Across {{if .Admin}}every study{{else}}your studies{{end}}. People are shown by number.</p>
+<dl><dt>Still owed</dt><dd>{{.D.Owed}}</dd><dt>Given</dt><dd>{{.D.Given}}</dd></dl>
+{{if .D.List}}<div class="scroll"><table><thead><tr><th>Study</th><th>Participant</th><th>Amount</th><th>Kind</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+{{range .D.List}}<tr><td><a href="/studies/{{.StudyID}}/incentives">{{sref .StudyID}}</a></td><td>{{.Ref}}</td><td>{{.Amount}}</td><td>{{.Kind}}</td><td>{{template "tag" .Status}}</td><td>{{day .UpdatedAt}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="soft">No incentives recorded.</p>{{end}}
+{{end}}

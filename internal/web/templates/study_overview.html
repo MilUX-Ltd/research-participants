@@ -8,7 +8,7 @@
 <dt>Lawful basis</dt><dd>{{words $s.LawfulBasis}}</dd><dt>Data controller</dt><dd>{{$s.Controller}}</dd>
 <dt>Ethics review</dt><dd>{{words $s.EthicsStatus}}{{with $s.EthicsRef}}. {{.}}{{end}}</dd><dt>Gatekeeper</dt><dd>{{$s.Gatekeeper}}</dd>
 {{if $s.ReviewAt}}<dt>Retention review</dt><dd>{{day $s.ReviewAt}}</dd>{{end}}</dl>
-<p><a class="button quiet" href="{{$u}}/edit">Change the details</a></p>
+<div class="row"><a class="button quiet" href="{{$u}}/edit">Change the details</a><form class="cell" method="post" action="{{$u}}/copy"><button class="quiet">Copy as a new study</button></form></div>
 <h2>AI assistants</h2>
 {{if .Policy.On "ai_enabled"}}<p>{{if $s.AIAllowed}}Assistants can work on this study, within the limits an administrator has set.{{else}}This study is hidden from assistants.{{end}}</p>
 <form method="post" action="{{$u}}/ai"><input type="hidden" name="allowed" value="{{if $s.AIAllowed}}off{{else}}on{{end}}"><button class="quiet">{{if $s.AIAllowed}}Hide this study from AI{{else}}Allow AI on this study{{end}}</button></form>
