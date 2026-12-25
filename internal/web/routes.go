@@ -3,10 +3,12 @@ package web
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -103,13 +105,22 @@ func (s *Server) routes(mux *http.ServeMux) {
 				return "", "", nil, err
 			}
 			d["Due"] = len(people) + len(old)
+			if d["Requests"], err = a.Requests(c, c.who, true); err != nil {
+				return "", "", nil, err
+			}
 		}
+		files, err := a.FilesDue(c, c.who)
+		if err != nil {
+			return "", "", nil, err
+		}
+		d["Files"] = len(files)
 		return "home", "Home", d, nil
 	})
 
 	s.participantRoutes(page, action)
 	s.studyRoutes(page, action)
 	s.settingsRoutes(page, action)
+	s.recordRoutes(page, action)
 	s.publicRoutes(public, publicAction)
 }
 
@@ -168,7 +179,14 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 			return "", "", nil, err
 		}
 		studies, err := a.ParticipantStudies(c, c.who, p.ID)
-		return "participant", p.Ref(), data{"P": p, "Studies": studies}, err
+		if err != nil {
+			return "", "", nil, err
+		}
+		d := data{"P": p, "Studies": studies, "Hows": core.ContactHows, "Rights": core.RequestKinds, "Today": today(a)}
+		if d["Contacts"], err = a.Contacts(c, c.who, p.ID); errors.Is(err, core.ErrForbidden) {
+			d["NoContacts"], err = true, nil
+		}
+		return "participant", p.Ref(), d, err
 	}
 	page("/participants/{id}", show)
 	edit := func(c *ctx) (string, string, data, error) {
@@ -181,6 +199,12 @@ func (s *Server) participantRoutes(page func(string, pageFunc), action func(stri
 	}, edit)
 	action("/participants/{id}/status", func(c *ctx) (string, error) {
 		return at(c.id("id")) + "?done=saved", a.SetParticipantStatus(c, c.who, c.id("id"), c.form("status"))
+	}, show)
+	action("/participants/{id}/contacts", func(c *ctx) (string, error) {
+		return at(c.id("id")) + "?done=added", a.AddContact(c, c.who, c.id("id"), c.form("how"), c.form("on"), c.form("note"))
+	}, show)
+	action("/participants/{id}/requests", func(c *ctx) (string, error) {
+		return at(c.id("id")) + "?done=requested", a.AddRequest(c, c.who, c.id("id"), c.form("kind"), c.form("received"))
 	}, show)
 	action("/participants/{id}/erase", func(c *ctx) (string, error) {
 		return at(c.id("id")) + "?done=erased", a.Erase(c, c.who, c.id("id"), c.form("confirm"))
@@ -285,6 +309,10 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 	action("/studies/{id}/team", func(c *ctx) (string, error) {
 		return at(c, "?done=saved"), a.SetTeam(c, c.who, c.id("id"), int64(c.num("user")), c.form("remove") == "")
 	}, overview)
+	action("/studies/{id}/copy", func(c *ctx) (string, error) {
+		id, err := a.CopyStudy(c, c.who, c.id("id"))
+		return fmt.Sprintf("/studies/%d?done=copied", id), err
+	}, overview)
 	page("/studies/{id}/pack.zip", func(c *ctx) (string, string, data, error) {
 		files, err := a.ResearchPack(c, c.who, core.StudyRef(c.id("id")))
 		if err != nil {
@@ -376,11 +404,32 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		others, err := a.Participants(c, c.who, "", "active")
 		d["People"], d["Stages"] = list, core.Stages
 		d["Others"] = slices.DeleteFunc(others, func(p core.Participant) bool { return here[p.ID] })
+		if err != nil {
+			return err
+		}
+		d["Chosen"] = c.r.PostForm["who"]
+		if q := c.r.URL.Query(); q.Has("added") {
+			d["Added"], d["Left"] = c.r.URL.Query().Get("added"), q.Get("left")
+		}
+		if d["Panels"], err = a.Panels(c, c.who); errors.Is(err, core.ErrForbidden) {
+			err = nil
+		}
 		return err
 	})
 	page("/studies/{id}/people", people)
 	action("/studies/{id}/people", func(c *ctx) (string, error) {
-		return at(c, "/people?done=added"), a.AddPerson(c, c.who, c.id("id"), c.form("participant"))
+		return at(c, "/people?done=added"), a.AddPerson(c, c.who, c.id("id"), c.form("participant"), c.form("anyway") == "on")
+	}, people)
+	action("/studies/{id}/panel", func(c *ctx) (string, error) {
+		added, left, err := a.AddPanel(c, c.who, c.id("id"), int64(c.num("panel")))
+		return at(c, fmt.Sprintf("/people?added=%d&left=%d", added, left)), err
+	}, people)
+	action("/studies/{id}/stage", func(c *ctx) (string, error) {
+		pids, err := refs(c.r.PostForm["who"])
+		if err != nil {
+			return "", err
+		}
+		return at(c, "/people?done=saved"), a.SetStages(c, c.who, c.id("id"), pids, c.form("stage"))
 	}, people)
 	person := tab("person", func(c *ctx, st core.Study, d data) error {
 		p, err := a.Person(c, c.who, st.ID, c.id("pid"))
@@ -486,18 +535,24 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		}
 		d["People"], err = a.People(c, c.who, st.ID)
 		d["Placeholders"] = strings.Join(core.Placeholders, ", ")
+		if err != nil {
+			return err
+		}
 		d["Chosen"] = c.r.PostForm["to"]
+		if d["Templates"], err = a.Templates(c); err != nil {
+			return err
+		}
+		d["Template"] = core.Template{}
+		if id, _ := strconv.ParseInt(c.r.URL.Query().Get("template"), 10, 64); id > 0 {
+			d["Template"], err = a.Template(c, id)
+		}
 		return err
 	})
 	page("/studies/{id}/messages", messages)
 	action("/studies/{id}/messages", func(c *ctx) (string, error) {
-		var pids []int64
-		for _, ref := range c.r.PostForm["to"] {
-			id, err := core.ParseRef("P", ref)
-			if err != nil {
-				return "", err
-			}
-			pids = append(pids, id)
+		pids, err := refs(c.r.PostForm["to"])
+		if err != nil {
+			return "", err
 		}
 		return at(c, "/messages?done=saved"), a.DraftMessage(c, c.who, c.id("id"), pids, c.form("subject"), c.form("body"))
 	}, messages)
@@ -516,9 +571,48 @@ func (s *Server) studyRoutes(page func(string, pageFunc), action func(string, ac
 		}
 		return "", core.UserErr("Choose what to do with the message")
 	}, messages)
+	files := tab("files", func(c *ctx, st core.Study, d data) (err error) {
+		if d["List"], err = a.Files(c, c.who, st.ID); err != nil {
+			return err
+		}
+		d["Kinds"] = core.FileKinds
+		d["Until"] = time.Now().In(a.Zone).AddDate(0, c.policy.Int("retention_months"), 0).Format("2006-01-02")
+		d["People"], err = a.People(c, c.who, st.ID)
+		return err
+	})
+	page("/studies/{id}/files", files)
+	action("/studies/{id}/files", func(c *ctx) (string, error) {
+		pid, err := core.ParseRef("P", c.form("participant"))
+		if err != nil {
+			return "", err
+		}
+		return at(c, "/files?done=added"), a.AddFile(c, c.who, c.id("id"), pid, c.form("kind"), c.form("location"), c.form("delete_by"))
+	}, files)
+	action("/studies/{id}/files/{file}", func(c *ctx) (string, error) {
+		do := c.form("do")
+		if do != "deleted" && do != "keep" {
+			return "", core.UserErr("Choose what to do with the file")
+		}
+		return at(c, "/files?done=saved"), a.SettleFile(c, c.who, c.id("id"), c.id("file"), do == "deleted", c.form("delete_by"))
+	}, files)
 	action("/studies/{id}/purge", func(c *ctx) (string, error) {
 		return "/retention?done=erased", a.Purge(c, c.who, c.id("id"), c.form("confirm"))
 	}, overview)
+}
+
+func today(a *core.App) string { return time.Now().In(a.Zone).Format("2006-01-02") }
+
+// refs reads a list of participant numbers.
+func refs(list []string) ([]int64, error) {
+	var ids []int64
+	for _, r := range list {
+		id, err := core.ParseRef("P", r)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 func statementAnswers(c *ctx) []string {
@@ -764,10 +858,14 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 		return "/users?done=saved", a.UpdateUser(c, c.who, c.id("id"), c.form("do"), c.form("value"))
 	}, users)
 
-	retention := admin(func(c *ctx) (string, string, data, error) {
-		people, studies, err := a.Due(c, c.who)
-		return "retention", "Retention reviews", data{"People": people, "Studies": studies}, err
-	})
+	retention := func(c *ctx) (string, string, data, error) {
+		d := data{}
+		var err error
+		if d["Files"], err = a.FilesDue(c, c.who); err == nil && c.who.Admin() {
+			d["People"], d["Studies"], err = a.Due(c, c.who)
+		}
+		return "retention", "Retention reviews", d, err
+	}
 	page("/retention", retention)
 	action("/retention/{id}/keep", func(c *ctx) (string, error) {
 		return "/retention?done=saved", a.KeepParticipant(c, c.who, c.id("id"), c.form("reason"))
@@ -787,4 +885,53 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 		}
 		return "audit", "Audit log", d, nil
 	}))
+}
+
+func (s *Server) recordRoutes(page func(string, pageFunc), action func(string, actionFunc, pageFunc)) {
+	a := s.App
+	requests := func(c *ctx) (string, string, data, error) {
+		list, err := a.Requests(c, c.who, false)
+		return "requests", "Data requests", data{"List": list}, err
+	}
+	page("/requests", requests)
+	action("/requests/{id}", func(c *ctx) (string, error) {
+		return "/requests?done=saved", a.CloseRequest(c, c.who, c.id("id"), c.form("outcome"), c.form("note"))
+	}, requests)
+
+	templates := func(c *ctx) (string, string, data, error) {
+		list, err := a.Templates(c)
+		return "templates", "Message wording", data{"List": list, "Placeholders": strings.Join(core.Placeholders, ", ")}, err
+	}
+	page("/templates", templates)
+	read := func(c *ctx) core.Template {
+		return core.Template{ID: c.id("id"), Name: c.form("name"), Subject: c.form("subject"), Body: c.form("body")}
+	}
+	action("/templates", func(c *ctx) (string, error) {
+		_, err := a.SaveTemplate(c, c.who, read(c))
+		return "/templates?done=added", err
+	}, templates)
+	template := func(c *ctx) (string, string, data, error) {
+		t, err := a.Template(c, c.id("id"))
+		return "template", t.Name, data{"T": t, "Placeholders": strings.Join(core.Placeholders, ", ")}, err
+	}
+	page("/templates/{id}", template)
+	action("/templates/{id}", func(c *ctx) (string, error) {
+		if c.form("do") == "delete" {
+			return "/templates?done=removed", a.DeleteTemplate(c, c.who, c.id("id"))
+		}
+		_, err := a.SaveTemplate(c, c.who, read(c))
+		return "/templates?done=saved", err
+	}, template)
+
+	page("/incentives", func(c *ctx) (string, string, data, error) {
+		list, totals, err := a.AllIncentives(c, c.who)
+		return "incentives", "Incentives", data{"List": list, "Owed": core.Pounds(totals.Owed), "Given": core.Pounds(totals.Given)}, err
+	})
+	page("/incentives.csv", func(c *ctx) (string, string, data, error) {
+		body, err := a.IncentivesCSV(c, c.who)
+		if err == nil {
+			download(c, "text/csv; charset=utf-8", "incentives.csv", body)
+		}
+		return "", "", nil, err
+	})
 }

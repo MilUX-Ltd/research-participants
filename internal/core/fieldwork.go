@@ -209,7 +209,7 @@ func (a *App) freeSlots(ctx context.Context, tx *sql.Tx, studyID, pid int64) err
 }
 
 // Withdraw ends someone's part in a study: consent is marked withdrawn, their
-// screener answers go, and any booked session is freed.
+// screener answers go, any booked session is freed, and files become due for deletion.
 func (a *App) Withdraw(ctx context.Context, who Actor, studyID, pid int64) error {
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "UPDATE consents SET status='withdrawn', withdrawn_at=? WHERE study_id=? AND participant_id=? AND status='given'", now(), studyID, pid); err != nil {
@@ -219,6 +219,9 @@ func (a *App) Withdraw(ctx context.Context, who Actor, studyID, pid int64) error
 			return err
 		}
 		if err := a.freeSlots(ctx, tx, studyID, pid); err != nil {
+			return err
+		}
+		if err := filesDueNow(ctx, tx, "study_id=? AND participant_id=?", studyID, pid); err != nil {
 			return err
 		}
 		return a.setStage(ctx, tx, who, studyID, pid, "withdrawn")
@@ -397,7 +400,7 @@ type IncentiveRow struct {
 }
 
 func (i IncentiveRow) Ref() string    { return ParticipantRef(i.Participant) }
-func (i IncentiveRow) Amount() string { return fmt.Sprintf("£%d.%02d", i.Pence/100, i.Pence%100) }
+func (i IncentiveRow) Amount() string { return Pounds(i.Pence) }
 
 func (a *App) incentives(ctx context.Context, where string, args ...any) ([]IncentiveRow, error) {
 	return all[IncentiveRow](ctx, a.DB, "SELECT * FROM incentives WHERE "+where+" ORDER BY id DESC", args...)
@@ -508,19 +511,28 @@ var Placeholders = []string{"{{name}}", "{{study}}", "{{link}}", "{{session}}"}
 
 var placeholderRE = regexp.MustCompile(`\{\{[^}]*\}\}`)
 
+// wording tidies a subject and message, and refuses a placeholder that would never be filled.
+func wording(subject, body string) (string, string, error) {
+	subject, body = clean(strings.ReplaceAll(subject, "\n", " "), 200), clean(body, 20000)
+	if subject == "" || body == "" {
+		return "", "", UserErr("Write a subject and a message")
+	}
+	for _, x := range placeholderRE.FindAllString(subject+body, -1) {
+		if !slices.Contains(Placeholders, x) {
+			return "", "", UserErr(x + " is not a placeholder. Use " + strings.Join(Placeholders, ", ") + ".")
+		}
+	}
+	return subject, body, nil
+}
+
 // DraftMessage prepares one message per person. Nothing is sent.
 func (a *App) DraftMessage(ctx context.Context, who Actor, studyID int64, pids []int64, subject, body string) error {
 	if len(pids) == 0 {
 		return UserErr("Choose at least one person")
 	}
-	subject, body = clean(strings.ReplaceAll(subject, "\n", " "), 200), clean(body, 20000)
-	if subject == "" || body == "" {
-		return UserErr("Write a subject and a message")
-	}
-	for _, x := range placeholderRE.FindAllString(subject+body, -1) {
-		if !slices.Contains(Placeholders, x) {
-			return UserErr(x + " is not a placeholder. Use " + strings.Join(Placeholders, ", ") + ".")
-		}
+	subject, body, err := wording(subject, body)
+	if err != nil {
+		return err
 	}
 	for _, pid := range pids {
 		p, err := a.Person(ctx, who, studyID, pid)
@@ -714,6 +726,9 @@ func (a *App) Purge(ctx context.Context, who Actor, id int64, confirm string) er
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
 				return err
 			}
+		}
+		if err := filesDueNow(ctx, tx, "study_id=?", id); err != nil {
+			return err
 		}
 		if err := a.scrubProposals(ctx, tx, s.Ref()); err != nil {
 			return err

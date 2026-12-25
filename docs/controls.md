@@ -28,6 +28,7 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | Consent needed before a session is marked as done<br>`require_consent` | on | on | off | Stops a session being recorded as having taken place for someone who has not consented. |
 | Allow sensitive screener questions<br>`sensitive_questions` | off | on | on | Questions on health, ethnicity, religion and other special category data. |
 | An administrator approves incentives<br>`incentive_approval` | on | off | off | When off, researchers can record an incentive as given without approval. |
+| Days of rest between studies<br>`rest_days` | 30 | 30 | 0 | Someone who has just taken part cannot be added to another study for this long, unless an administrator chooses to. Use 0 for no rest. |
 | Months to keep personal data<br>`retention_months` | 12 | 24 | 36 | Sets the review date for each new participant, and for each study when it closes. |
 
 ## What can leave this computer

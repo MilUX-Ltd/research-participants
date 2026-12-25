@@ -3,6 +3,7 @@
 <dl><dt>Participant</dt><dd><a href="/participants/{{$p.ID}}">{{$p.Ref}}</a></dd><dt>Stage</dt><dd>{{template "tag" $p.Stage}}</dd><dt>Consent</dt><dd>{{if $p.Consent}}{{template "tag" $p.Consent}}{{else}}Not yet{{end}}</dd><dt>AI processing</dt><dd>{{if $p.Consent}}{{words $p.ConsentAI}}{{else}}{{words $p.AIOk}}{{end}}</dd>
 {{range $p.Answers}}<dt>{{.Question}}</dt><dd>{{range $i, $v := .Values}}{{if $i}}, {{end}}{{$v}}{{else}}No answer{{end}}</dd>{{end}}</dl>
 {{if ne $p.Status "erased"}}
+{{if ne $p.Stage "withdrawn"}}<form class="inline" method="post" action="{{$u}}/stage">{{template "select" (map "Name" "stage" "Label" "Move to" "Options" .D.Stages "Value" $p.Stage)}}<button class="quiet">Move</button></form>{{end}}
 {{if .Policy.On "public_forms"}}<h2>Their own page</h2><p>Here they can read the information, give or withdraw consent, and book a session. Send the link only to them.</p>
 {{if .D.Link}}<span class="link mono">{{.D.Link}}</span>{{else}}<form method="post" action="{{$u}}/link"><button class="quiet">Make their link</button></form>{{end}}{{end}}
 {{if .D.Form}}<details{{if .Error}} open{{end}}><summary>Record consent given another way</summary>

@@ -537,7 +537,7 @@ var changes = map[string]change{
 		}},
 	"add_person": {"ai_write_recruitment", func(x ChangeArgs) string { return "Add " + x.Participant + " to " + x.Study },
 		func(ctx context.Context, a *App, who Actor, x ChangeArgs, id int64, _ []int64) error {
-			return a.AddPerson(ctx, who, id, x.Participant)
+			return a.AddPerson(ctx, who, id, x.Participant, false)
 		}},
 	"set_stage": {"ai_write_recruitment", func(x ChangeArgs) string { return "Move " + x.Participant + " in " + x.Study + " to " + Words(x.Stage) },
 		func(ctx context.Context, a *App, who Actor, x ChangeArgs, id int64, pids []int64) error {

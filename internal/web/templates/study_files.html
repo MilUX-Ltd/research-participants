@@ -1,0 +1,11 @@
+{{define "main"}}{{template "study-head" .}}
+<p>Recordings, transcripts and signed forms stay where you keep them. List each one here, so that it can be found and deleted. When someone withdraws or is erased, their files become due at once.</p>
+{{range .D.List}}<div class="card"><p class="row"><strong>{{words .Kind}}</strong> <span class="mono soft">{{.Ref}}</span>{{if .DeletedAt}}<span class="tag good">Deleted</span>{{else if .Due}}<span class="tag bad">Delete now</span>{{end}}</p>
+{{if .DeletedAt}}<p class="soft small">Marked as deleted by {{.DeletedBy}}, {{day .DeletedAt}}</p>{{else}}<p class="link">{{.Location}}</p><p class="soft small">Delete by {{day .DeleteBy}}</p><details><summary>Update<span class="skip"> file {{.ID}}</span></summary>{{template "settle-file" .}}</details>{{end}}</div>
+{{else}}<p class="soft">No files listed.</p>{{end}}
+<h2>List a file</h2>{{if .D.People}}<form method="post"><div class="inline"><div class="field"><label for="participant">Participant</label><select id="participant" name="participant">{{$p := .F "participant" ""}}{{range .D.People}}{{if ne .Status "erased"}}<option value="{{.Ref}}"{{if eq .Ref $p}} selected{{end}}>{{or .Name .Ref}}</option>{{end}}{{end}}</select></div>
+{{template "select" (map "Name" "kind" "Label" "What is it?" "Options" .D.Kinds "Value" (.F "kind" "recording"))}}
+{{template "field" (map "Name" "delete_by" "Label" "Delete it by" "Type" "date" "Value" (.F "delete_by" .D.Until) "Need" true)}}</div>
+{{template "field" (map "Name" "location" "Label" "Where is it kept?" "Help" "A link, a folder or a cabinet. Someone else should be able to find it." "Value" (.F "location" "") "Need" true)}}
+<button>List this file</button></form>{{else}}<p class="soft">Add people to the study first.</p>{{end}}
+{{end}}

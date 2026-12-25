@@ -12,8 +12,9 @@ A [MilUX](https://milux.co.uk) initiative, under the [MIT licence](LICENSE).
 - **Studies.** Each has a purpose, lawful basis, ethics status, gatekeeper approval and team. The kit can hold recruitment until those are in place.
 - **Screeners.** Ask questions, set which answers qualify, and share a link or a QR code.
 - **Consent.** Publish versioned consent forms, take consent online, in person or on paper, and record withdrawal.
-- **Sessions, incentives and messages.** Offer times, let people book, track what is owed, and prepare messages for each person.
-- **Data rights.** Export or erase everything held on one person, and get reminders when data is due for review.
+- **Sessions, incentives and messages.** Offer times, let people book, track what is owed, prepare messages from approved wording, and rest people between studies.
+- **Files kept elsewhere.** List where each recording and transcript is and when to delete it. When someone withdraws, theirs become due at once.
+- **Data rights.** Keep a register of requests with the date to answer by. Export or erase everything held on one person, and get reminders when data is due for review.
 - **AI assistants.** An MCP connector lets an assistant help, within limits you set. It works with [an agentic research service](docs/ai.md#working-with-an-agentic-research-service) or without one.
 
 ## Who decides what happens to the data

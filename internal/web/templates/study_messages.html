@@ -3,8 +3,9 @@
 {{range .D.List}}<tr><td>{{.Ref}}</td><td><a href="/studies/{{$s.ID}}/messages/{{.ID}}">{{.Subject}}</a></td><td>{{.Author}}</td><td>{{template "tag" .Status}}{{with .SentAt}}<span class="soft small">{{when .}}</span>{{end}}{{with .Error}}<span class="soft small">{{.}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="soft">No messages yet.</p>{{end}}
 <h2>Write a message</h2>
 <p>You will see each message as it will read before anything is sent.</p>
+{{if .D.Templates}}<p>Start from: {{range $i, $t := .D.Templates}}{{if $i}}, {{end}}<a href="/studies/{{$s.ID}}/messages?template={{$t.ID}}#body">{{$t.Name}}</a>{{end}}</p>{{end}}
 {{if .D.People}}<form method="post"><fieldset class="field"><legend>To</legend>{{range .D.People}}{{if and (ne .Stage "withdrawn") (ne .Status "erased") (ne .Status "do_not_contact")}}<label class="tick"><input type="checkbox" name="to" value="{{.Ref}}"{{if has $.D.Chosen .Ref}} checked{{end}}>{{or .Name .Ref}} <span class="soft">&nbsp;{{words .Stage}}</span></label>{{end}}{{end}}</fieldset>
-{{template "field" (map "Name" "subject" "Label" "Subject" "Value" (.F "subject" "") "Need" true)}}
-{{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .D.Placeholders) "Value" (.F "body" "") "Need" true)}}
+{{template "field" (map "Name" "subject" "Label" "Subject" "Value" (.F "subject" .D.Template.Subject) "Need" true)}}
+{{template "area" (map "Name" "body" "Label" "Message" "Help" (printf "These are filled in for each person: %s" .D.Placeholders) "Value" (.F "body" .D.Template.Body) "Need" true)}}
 <button>Save as drafts</button></form>{{else}}<p class="soft">Add people to the study first.</p>{{end}}
 {{end}}

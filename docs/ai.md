@@ -7,6 +7,8 @@ The kit has a connector for assistants that speak the [Model Context Protocol](h
 These hold whatever the controls say:
 
 - see a consent signature, or an answer to a sensitive screener question
+- see where recordings and files are kept, the contact log, data requests or message wording
+- add someone who is resting between studies
 - send a message, make a participant's link, approve an incentive or mark one as given
 - change the controls or open a study to AI
 - export or erase someone

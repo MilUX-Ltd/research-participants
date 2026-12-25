@@ -77,10 +77,11 @@ func TestResearcherSeesOnlyTheirStudies(t *testing.T) {
 	rae.get(seen).ok()
 	rae.get(hidden).wants(404)
 	rae.post(hidden+"/edit", "name", "Changed").wants(404)
-	for _, p := range []string{"/users", "/policy", "/audit", "/retention", "/participants/export.csv", seen + "/export"} {
+	for _, p := range []string{"/users", "/policy", "/audit", "/requests", "/participants/export.csv", seen + "/export"} {
 		rae.get(p).wants(403)
 	}
 	rae.post("/policy", "preset", "permissive").wants(403)
+	rae.post("/retention/1/keep", "reason", "Mine").wants(403)
 	rae.post(seen + "/erase").wants(403)
 }
 

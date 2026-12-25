@@ -91,3 +91,12 @@ func TestControlsDocument(t *testing.T) {
 		t.Errorf("docs/controls.md is out of date (%v); run this test with -update", err)
 	}
 }
+
+func TestMonthOn(t *testing.T) {
+	for in, want := range map[string]string{"2026-01-31": "2026-02-28", "2028-01-30": "2028-02-29", "2026-12-31": "2027-01-31", "2026-03-31": "2026-04-30", "2026-05-14": "2026-06-14"} {
+		d, _ := time.Parse("2006-01-02", in)
+		if got := monthOn(d).Format("2006-01-02"); got != want {
+			t.Errorf("a month after %s is %s, want %s", in, got, want)
+		}
+	}
+}
