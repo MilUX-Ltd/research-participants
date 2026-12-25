@@ -335,7 +335,7 @@ func (a *App) slot(ctx context.Context, studyID, id int64) (SlotView, error) {
 
 // Book puts a person in an open slot, moving them out of any other they hold.
 func (a *App) Book(ctx context.Context, who Actor, p Person, slotID int64) error {
-	policy, err := a.Policy(ctx)
+	policy, err := a.StudyPolicy(ctx, p.StudyID)
 	if err != nil {
 		return err
 	}
@@ -396,7 +396,7 @@ func (a *App) SetSlot(ctx context.Context, who Actor, studyID, id int64, status 
 		return UserErr("Nobody is booked into that session")
 	}
 	if status == "done" {
-		policy, err := a.Policy(ctx)
+		policy, err := a.StudyPolicy(ctx, studyID)
 		if err != nil {
 			return err
 		}
@@ -482,7 +482,7 @@ func (a *App) SetIncentive(ctx context.Context, who Actor, studyID, id int64, st
 	if err != nil {
 		return err
 	}
-	policy, err := a.Policy(ctx)
+	policy, err := a.StudyPolicy(ctx, studyID)
 	if err != nil {
 		return err
 	}
@@ -675,16 +675,12 @@ func (a *App) Render(ctx context.Context, who Actor, studyID, id int64) (ReadyMe
 }
 
 // deliver emails a message, unless someone has sent it by hand, and says how it went.
-func (a *App) deliver(ctx context.Context, ref, to, subject, body string, byHand bool) (status, problem string, err error) {
+func (a *App) deliver(policy Policy, ref, to, subject, body string, byHand bool) (status, problem string, err error) {
 	if byHand {
 		return "sent_by_hand", "", nil
 	}
-	policy, err := a.Policy(ctx)
-	if err != nil {
-		return "", "", err
-	}
 	if !policy.On("outbound_email") || a.Mailer == nil {
-		return "", "", UserErr("This kit does not send email. Copy the message into your own mail system, then mark it as sent.")
+		return "", "", UserErr("The kit does not send email here. Copy the message into your own mail system, then mark it as sent.")
 	}
 	if to == "" {
 		return "", "", UserErr(ref + " has no email address")
@@ -704,7 +700,11 @@ func (a *App) Send(ctx context.Context, who Actor, studyID, id int64, byHand boo
 	if m.Status != "draft" && m.Status != "failed" {
 		return UserErr("This message has already been sent")
 	}
-	status, problem, err := a.deliver(ctx, m.Ref(), m.To, m.Subject, m.Body, byHand)
+	policy, err := a.StudyPolicy(ctx, studyID)
+	if err != nil {
+		return err
+	}
+	status, problem, err := a.deliver(policy, m.Ref(), m.To, m.Subject, m.Body, byHand)
 	if err != nil {
 		return err
 	}

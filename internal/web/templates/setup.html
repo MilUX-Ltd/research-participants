@@ -5,7 +5,5 @@
 {{template "field" (map "Name" "name" "Label" "Your name" "Value" (.F "name" "") "Auto" "name" "Need" true)}}
 {{template "field" (map "Name" "email" "Label" "Email address" "Type" "email" "Value" (.F "email" "") "Auto" "username" "Need" true)}}
 {{template "field" (map "Name" "password" "Label" "Password" "Type" "password" "Help" "At least 12 characters. Three or four random words work well." "Auto" "new-password" "Need" true)}}
-<fieldset class="field"><legend>How strict should it start?<span class="help">You can change every control later.</span></legend>
-{{$p := .F "preset" "government"}}{{range .D.Presets}}<label class="tick"><input type="radio" name="preset" value="{{.Key}}"{{if eq .Key $p}} checked{{end}}><span><strong>{{.Label}}</strong><span class="help">{{.Help}}</span></span></label>{{end}}</fieldset>
-<button>Set up</button></form>
+<button>Create the account</button></form>
 {{end}}

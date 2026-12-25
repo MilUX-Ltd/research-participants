@@ -42,11 +42,12 @@ func TestMain(m *testing.M) {
 }
 
 type server struct {
-	t    *testing.T
-	url  string
-	dir  string
-	cmd  *exec.Cmd
-	logs *bytes.Buffer
+	t     *testing.T
+	url   string
+	dir   string
+	cmd   *exec.Cmd
+	logs  *bytes.Buffer
+	level string // how strict the studies made by readyStudy are
 }
 
 func start(t *testing.T, env ...string) *server {
@@ -191,11 +192,21 @@ func text(html string) string { return tags.ReplaceAllString(html, " ") }
 
 const password = "correct horse battery"
 
-func (s *server) admin(preset string) *browser {
+// admin sets up the kit, with everything outside a study, and the studies made
+// by readyStudy, at one level.
+func (s *server) admin(level string) *browser {
 	s.t.Helper()
 	b := s.browser()
-	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password, "preset", preset).ok()
+	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password).ok()
+	b.post("/policy", "preset", level).ok()
+	s.level = level
 	return b
+}
+
+// rules changes some of a study's own controls.
+func (b *browser) rules(study string, pairs ...string) page {
+	b.s.t.Helper()
+	return b.post(study+"/rules/controls", pairs...)
 }
 
 func (s *server) login(email string) *browser {
@@ -213,7 +224,7 @@ func (b *browser) participant(pairs ...string) string {
 // readyStudy makes a study with one screener question and published consent, open for recruitment.
 func (b *browser) readyStudy(title string) string {
 	b.s.t.Helper()
-	path := b.post("/studies", "title", title, "purpose", "Learn how people book kit", "lawful_basis", "consent").ok().path
+	path := b.post("/studies", "level", b.s.level, "title", title, "purpose", "Learn how people book kit", "lawful_basis", "consent").ok().path
 	b.post(path+"/edit", "title", title, "purpose", "Learn how people book kit", "lawful_basis", "consent", "target", "5",
 		"ethics_status", "not_required", "ethics_ref", "Screened by the sponsor", "gatekeeper", "Unit sponsor agreed", "ai_allowed", "on").ok()
 	b.post(path+"/consent", "title", "Taking part", "info", "What this research is for.",

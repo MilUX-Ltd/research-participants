@@ -23,7 +23,7 @@ A [MilUX](https://milux.co.uk) initiative, under the [MIT licence](LICENSE).
 
 ## Who decides what happens to the data
 
-You do. Pick a starting point when you set it up, then change any of the [data and AI controls](docs/controls.md).
+You do. Choose how strict each study is when you start it, so that strict and relaxed work can sit side by side. The list of people and your panels have their own settings, which start strict. An administrator can change any of the [data and AI controls](docs/controls.md).
 
 | | Government and MOD | Standard | Permissive |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Threat model and known risks
 
-Written for 0.1.0, updated for 0.4.1, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
+Written for 0.1.0, updated for 0.5.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
 
 ## What we protect
 
@@ -42,6 +42,8 @@ Who the participants are, what they said, and the fact that they took part. For 
 | New records leak to assistants | No connector tool reads files, contacts, requests or wording; core refuses them too | AT-24 |
 | Log altered to hide something | Each entry is chained with a keyed hash; the database refuses edits | AT-13 |
 | Spreadsheet formula in an export | Risky cells are prefixed | |
+| A study's rules are relaxed by its own team | A researcher chooses up to a limit an administrator sets; only an administrator changes rules, in person, and each change is in the audit log | AT-41 |
+| A relaxed study opens up someone who is also in a strict one | Settings for people limit every study; a "no" to AI and the longer rest hold everywhere | AT-25, AT-42 |
 | Vulnerable or unlisted dependency | Few of them; checked for known problems and listed with their licences on every change | CI, AT-40 |
 
 ## Known risks

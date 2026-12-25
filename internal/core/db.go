@@ -41,6 +41,15 @@ type App struct {
 	URL    string // public address, without a trailing slash
 	// Networked is true when other computers can reach this server.
 	Networked bool
+	// Dir holds the database, and KeyFile what unlocks it.
+	Dir, KeyFile string
+}
+
+func absolute(path string) string {
+	if full, err := filepath.Abs(path); err == nil {
+		return full
+	}
+	return path
 }
 
 // Open opens the database in dir, creating it and its key on first use.
@@ -74,7 +83,7 @@ func Open(dir, keyFile string) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{DB: db, Keys: keys, Zone: time.UTC, Langs: lang.Load(filepath.Join(dir, "languages"))}
+	a := &App{DB: db, Keys: keys, Dir: absolute(dir), KeyFile: absolute(keyFile), Zone: time.UTC, Langs: lang.Load(filepath.Join(dir, "languages"))}
 	if err := a.migrate(keys); err != nil {
 		db.Close()
 		return nil, err

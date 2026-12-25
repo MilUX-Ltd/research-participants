@@ -34,6 +34,8 @@ type Study struct {
 	TookPart      int64  `db:"took_part"`
 	// AskedBy also joins a new study's team, when their assistant suggested it.
 	AskedBy int64
+	// Level is how strict a new study starts: the key of a preset.
+	Level string
 }
 
 func (s Study) Ref() string { return StudyRef(s.ID) }
@@ -94,16 +96,19 @@ func (a *App) CreateStudy(ctx context.Context, who Actor, s Study) (int64, error
 	if err := s.clean(); err != nil {
 		return 0, err
 	}
-	p, err := a.Policy(ctx)
+	rules, err := a.startRules(ctx, who, s.Level)
 	if err != nil {
 		return 0, err
 	}
 	var id int64
 	err = a.tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		id, err = insert(ctx, tx, "INSERT INTO studies(title,purpose,method,target,controller,lawful_basis,ai_allowed,screener_token,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-			s.Title, s.Purpose, s.Method, s.Target, s.Controller, s.LawfulBasis, p.On("ai_new_studies"), NewToken(), now())
+		id, err = insert(ctx, tx, "INSERT INTO studies(title,purpose,method,target,controller,lawful_basis,ai_allowed,screener_token,created_at) VALUES(?,?,?,?,?,?,1,?,?)",
+			s.Title, s.Purpose, s.Method, s.Target, s.Controller, s.LawfulBasis, NewToken(), now())
 		if err != nil {
+			return err
+		}
+		if err := saveRules(ctx, tx, id, rules); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO study_members VALUES(?,?)", id, who.UserID); err != nil {
@@ -114,7 +119,7 @@ func (a *App) CreateStudy(ctx context.Context, who Actor, s Study) (int64, error
 				return err
 			}
 		}
-		return a.audit(ctx, tx, who, "study.create", StudyRef(id), "")
+		return a.audit(ctx, tx, who, "study.create", StudyRef(id), "rules: "+rules.PresetName(InStudy))
 	})
 	return id, err
 }
@@ -140,13 +145,20 @@ func (a *App) UpdateStudy(ctx context.Context, who Actor, s Study) error {
 	})
 }
 
-// SetStudyAI opens or closes one study to assistants.
+// SetStudyAI opens or closes one study to assistants, if its rules allow AI at all.
 func (a *App) SetStudyAI(ctx context.Context, who Actor, id int64, allowed bool) error {
 	if who.Via == ViaMCP {
 		return ErrForbidden
 	}
 	if _, err := a.Study(ctx, who, id); err != nil {
 		return err
+	}
+	p, err := a.StudyPolicy(ctx, id)
+	if err != nil {
+		return err
+	}
+	if allowed && !p.On("ai_in_study") {
+		return UserErr("This study's rules keep AI out. An administrator can change them.")
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "UPDATE studies SET ai_allowed=? WHERE id=?", allowed, id); err != nil {
@@ -156,35 +168,56 @@ func (a *App) SetStudyAI(ctx context.Context, who Actor, id int64, allowed bool)
 	})
 }
 
-// Gaps lists what is still missing before a study may approach anyone.
-func (a *App) Gaps(ctx context.Context, s Study) ([]string, error) {
-	p, err := a.Policy(ctx)
+// Step is one thing to do before a study can recruit.
+type Step struct {
+	Text     string
+	Page     string // where to do it, within the study
+	Done     bool
+	Optional bool
+}
+
+// Steps lists what a study needs before it may approach anyone, as its rules say.
+func (a *App) Steps(ctx context.Context, s Study) ([]Step, error) {
+	p, err := a.StudyPolicy(ctx, s.ID)
 	if err != nil {
 		return nil, err
 	}
-	var gaps []string
-	if s.Purpose == "" {
-		gaps = append(gaps, "Say what the study is for")
-	}
-	if s.LawfulBasis == "" {
-		gaps = append(gaps, "Choose the lawful basis for using personal data")
+	steps := []Step{
+		{Text: "Say what the study is for", Page: "/edit#purpose", Done: s.Purpose != ""},
+		{Text: "Choose the lawful basis for using personal data", Page: "/edit#lawful_basis", Done: s.LawfulBasis != ""},
 	}
 	if s.EthicsStatus == "refused" {
-		gaps = append(gaps, "The ethics decision was a refusal")
-	} else if p.On("require_ethics") && (s.EthicsStatus != "not_required" && s.EthicsStatus != "approved" || s.EthicsRef == "") {
-		gaps = append(gaps, "Record the ethics decision, with its reference or reason")
+		steps = append(steps, Step{Text: "The ethics decision was a refusal", Page: "/edit#ethics_status"})
+	} else if p.On("require_ethics") {
+		steps = append(steps, Step{Text: "Record the ethics decision, with its reference or reason", Page: "/edit#ethics_status",
+			Done: (s.EthicsStatus == "not_required" || s.EthicsStatus == "approved") && s.EthicsRef != ""})
 	}
-	if p.On("require_gatekeeper") && s.Gatekeeper == "" {
-		gaps = append(gaps, "Record who gave gatekeeper approval to approach people")
+	if p.On("require_gatekeeper") {
+		steps = append(steps, Step{Text: "Record who gave gatekeeper approval to approach people", Page: "/edit#gatekeeper", Done: s.Gatekeeper != ""})
 	}
-	n, err := count(ctx, a.DB, "SELECT count(*) AS n FROM consent_forms WHERE study_id=?", s.ID)
+	forms, err := count(ctx, a.DB, "SELECT count(*) AS n FROM consent_forms WHERE study_id=?", s.ID)
 	if err != nil {
 		return nil, err
 	}
-	if n == 0 {
-		gaps = append(gaps, "Publish a consent form")
+	asked, err := count(ctx, a.DB, "SELECT count(*) AS n FROM questions WHERE study_id=? AND survey_id IS NULL", s.ID)
+	if err != nil {
+		return nil, err
 	}
-	return gaps, nil
+	return append(steps,
+		Step{Text: "Publish a consent form", Page: "/consent", Done: forms > 0},
+		Step{Text: "Write screener questions, to find the right people", Page: "/screener", Done: asked > 0, Optional: true}), nil
+}
+
+// Gaps lists what is still missing before a study may approach anyone.
+func (a *App) Gaps(ctx context.Context, s Study) ([]string, error) {
+	steps, err := a.Steps(ctx, s)
+	var gaps []string
+	for _, x := range steps {
+		if !x.Done && !x.Optional {
+			gaps = append(gaps, x.Text)
+		}
+	}
+	return gaps, err
 }
 
 func (a *App) SetStudyStatus(ctx context.Context, who Actor, id int64, status string) error {
@@ -207,7 +240,7 @@ func (a *App) SetStudyStatus(ctx context.Context, who Actor, id int64, status st
 			return UserErr("Not ready yet. " + strings.Join(gaps, ". ") + ".")
 		}
 	}
-	p, err := a.Policy(ctx)
+	p, err := a.StudyPolicy(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -328,7 +361,11 @@ func (a *App) AddQuestion(ctx context.Context, who Actor, q Question) error {
 		}
 		q.Accept = "" // nobody passes or fails a survey
 	}
-	if q, err = a.checkQuestion(ctx, q); err != nil {
+	p, err := a.StudyPolicy(ctx, q.StudyID)
+	if err != nil {
+		return err
+	}
+	if q, err = checkQuestion(p, q); err != nil {
 		return err
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
@@ -341,11 +378,7 @@ func (a *App) AddQuestion(ctx context.Context, who Actor, q Question) error {
 }
 
 // checkQuestion tidies a question, and refuses one that could not be answered.
-func (a *App) checkQuestion(ctx context.Context, q Question) (Question, error) {
-	p, err := a.Policy(ctx)
-	if err != nil {
-		return q, err
-	}
+func checkQuestion(p Policy, q Question) (Question, error) {
 	q.Label = clean(q.Label, 500)
 	q.Options = strings.Join(lines(clean(q.Options, 4000)), "\n")
 	q.Accept = strings.Join(lines(clean(q.Accept, 4000)), "\n")
@@ -353,7 +386,7 @@ func (a *App) checkQuestion(ctx context.Context, q Question) (Question, error) {
 		return q, UserErr("Write the question")
 	}
 	if q.Sensitive && !p.On("sensitive_questions") {
-		return q, UserErr("Sensitive questions are switched off in Data and AI controls")
+		return q, UserErr("Sensitive questions are switched off here. An administrator can change that.")
 	}
 	switch q.Kind {
 	case "text":
@@ -474,18 +507,16 @@ type Person struct {
 }
 
 // AIVisible applies the consent rule: the study's own answer wins, then the
-// general one. Any later refusal, here or in another study, beats an earlier yes.
+// general one. Any later refusal, here or in another study, beats an earlier yes,
+// even where the study does not ask for agreement.
 func (p Person) AIVisible(policy Policy) bool {
 	if p.Status == "erased" || p.Stage == "withdrawn" || p.Consent == "withdrawn" {
 		return false
 	}
-	if !policy.On("ai_require_consent") {
-		return true
-	}
 	if p.Consent == "given" && p.ConsentAI != "unasked" {
 		return p.ConsentAI == "yes" && p.ConsentAt > p.AINoAt
 	}
-	return p.AIOk == "yes"
+	return p.AIOk == "yes" || p.AIOk != "no" && !policy.On("ai_require_consent")
 }
 
 const personQuery = `SELECT p.*, 0 AS studies, sp.study_id, sp.stage, sp.outcome, sp.answers_enc, sp.token_hash, sp.token_enc, sp.added_at, sp.lang,
@@ -568,11 +599,7 @@ func (a *App) AddPerson(ctx context.Context, who Actor, studyID int64, ref strin
 	if s.Status == "closed" {
 		return UserErr("This study is closed")
 	}
-	policy, err := a.Policy(ctx)
-	if err != nil {
-		return err
-	}
-	rest, err := a.restedOn(ctx, policy, studyID, id)
+	rest, err := a.restedOn(ctx, studyID, id)
 	if err != nil {
 		return err
 	}
@@ -641,9 +668,13 @@ func (a *App) Screen(ctx context.Context, who Actor, s Study, in Application) er
 	if err != nil {
 		return err
 	}
+	rules, err := a.StudyPolicy(ctx, s.ID)
+	if err != nil {
+		return err
+	}
 	body, _ := json.Marshal(answers)
 	return a.tx(ctx, func(tx *sql.Tx) error {
-		id, created, err := a.addParticipant(ctx, tx, who, ParticipantInput{Identity: Identity{Name: in.Name, Email: in.Email, Phone: in.Phone}, AIOk: in.AI, Source: "screener " + s.Ref()})
+		id, created, err := a.addParticipant(ctx, tx, who, rules, ParticipantInput{Identity: Identity{Name: in.Name, Email: in.Email, Phone: in.Phone}, AIOk: in.AI, Source: "screener " + s.Ref()})
 		if err != nil {
 			return err
 		}
@@ -692,22 +723,24 @@ func (a *App) refuseAI(ctx context.Context, tx *sql.Tx, who Actor, id int64, ai 
 	return a.audit(ctx, tx, who, "participant.ai", ParticipantRef(id), "no")
 }
 
-func (a *App) publicOn(ctx context.Context) error {
-	p, err := a.Policy(ctx)
-	if err != nil {
-		return err
+// studyPublic refuses a page that a study's rules keep off the web.
+func (a *App) studyPublic(ctx context.Context, id int64) error {
+	p, err := a.StudyPolicy(ctx, id)
+	if err == nil && !p.On("public_forms") {
+		err = ErrNotFound
 	}
-	if !p.On("public_forms") {
-		return ErrNotFound
-	}
-	return nil
+	return err
 }
 
 func (a *App) PublicScreener(ctx context.Context, token string) (Study, error) {
-	if err := a.publicOn(ctx); err != nil {
+	s, err := one[Study](ctx, a.DB, "SELECT "+studyColumns+" FROM studies s WHERE s.screener_token=? AND s.status='recruiting'", token)
+	if err == nil {
+		err = a.studyPublic(ctx, s.ID)
+	}
+	if err != nil {
 		return Study{}, err
 	}
-	return one[Study](ctx, a.DB, "SELECT "+studyColumns+" FROM studies s WHERE s.screener_token=? AND s.status='recruiting'", token)
+	return s, nil
 }
 
 // Link returns the address of a participant's own page for one study, making it on first use.
@@ -715,12 +748,12 @@ func (a *App) Link(ctx context.Context, who Actor, studyID, pid int64) (string, 
 	if who.Via == ViaMCP {
 		return "", ErrForbidden
 	}
-	policy, err := a.Policy(ctx)
+	policy, err := a.StudyPolicy(ctx, studyID)
 	if err != nil {
 		return "", err
 	}
 	if !policy.On("public_forms") {
-		return "", UserErr("Public web forms are switched off, so participants have no page of their own. Record consent with them instead.")
+		return "", UserErr("Public web forms are switched off for this study, so participants have no page of their own. Record consent with them instead.")
 	}
 	p, err := a.Person(ctx, who, studyID, pid)
 	if err != nil {
@@ -748,12 +781,12 @@ func (a *App) Link(ctx context.Context, who Actor, studyID, pid int64) (string, 
 
 // ByLink finds the participant and study behind a personal link.
 func (a *App) ByLink(ctx context.Context, token string) (Study, Person, error) {
-	if err := a.publicOn(ctx); err != nil {
-		return Study{}, Person{}, err
-	}
 	p, err := one[Person](ctx, a.DB, personQuery+"sp.token_hash=? AND p.status<>'erased'", HashToken(token))
+	if err == nil {
+		err = a.studyPublic(ctx, p.StudyID)
+	}
 	if err != nil {
-		return Study{}, p, err
+		return Study{}, Person{}, err
 	}
 	if err := a.openPerson(&p, true); err != nil {
 		return Study{}, p, err

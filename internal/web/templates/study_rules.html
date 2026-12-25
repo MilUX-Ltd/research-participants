@@ -1,0 +1,11 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}{{$u := printf "/studies/%d" $s.ID}}
+<h2>Rules for this study</h2>
+<p>Set to: <strong>{{template "level" .D.Current}}</strong>. They apply to this study only. AI can never see more of someone's own record here than the controls for people and panels allow.</p>
+{{if .Admin}}{{if $s.People}}<div class="note"><p><strong>{{$s.People}} {{if eq $s.People 1}}person is{{else}}people are{{end}} already in this study.</strong> Before you relax anything, check that it still matches what they were told and agreed to.</p></div>{{end}}
+<details><summary>Use a preset</summary><form method="post" action="{{$u}}/rules"><fieldset class="field"><legend>This replaces every rule below</legend>{{template "levels" (map "Name" "level" "Value" .D.Current "Presets" .D.Presets)}}</fieldset><button>Use this preset</button></form></details>
+<form method="post" action="{{$u}}/rules/controls">
+{{template "controls" (map "Sections" .D.Rules "Mail" .D.Mail)}}
+<p></p><button>Save the rules</button></form>
+{{else}}<p>Only an administrator can change them.</p>
+{{range .D.Rules}}<h3>{{.Name}}</h3><dl>{{range .Controls}}<dt>{{.Label}}</dt><dd>{{choice .Value}}</dd>{{end}}</dl>{{end}}{{end}}
+{{end}}

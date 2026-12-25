@@ -2,6 +2,7 @@
 
 Newest first. One line each: what happened, and what to do about it.
 
+- 2026-12-25. How strict to be was asked once, for the whole kit, at set-up. The first person to use it for real saw at once that it belongs to each study. Ask where a decision is made in the work before deciding where to store it.
 - 2026-12-25. A consent form can be half translated, or go out of step when the English changes. Translations are keyed by the English text, so they lapse by themselves (AT-34).
 - 2026-12-25. Some sign-in providers send an email address that nobody has checked. Tie an account to the provider's own number for a person, and use the address once at most (AT-32).
 - 2026-12-25. Go does not know that the acceptance tests build the program, so it can reuse an old pass. Run tests with `-count=1`.

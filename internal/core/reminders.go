@@ -15,21 +15,24 @@ const ViaSchedule = "schedule"
 const kitName = "the kit"
 
 // Remind prepares a reminder for each booked session that is close enough, and
-// emails it where the controls allow. Each booking is claimed before anything
+// emails it where the study's rules allow. Each booking is claimed before anything
 // is sent, so a restart part way through can lose an email but never repeat one.
 func (a *App) Remind(ctx context.Context) error {
 	who := Actor{Name: kitName, Role: RoleAdmin, Via: ViaSchedule}
-	policy, err := a.Policy(ctx)
-	if err != nil || policy.Get("reminders") == Off {
-		return err
-	}
-	due, err := a.slots(ctx, `s.status='booked' AND s.reminded_at='' AND s.starts_at>? AND s.starts_at<=?
-		AND s.study_id IN (SELECT id FROM studies WHERE status IN ('recruiting','fieldwork'))`, now(), reminderEdge(policy))
+	soon, err := a.slots(ctx, `s.status='booked' AND s.reminded_at='' AND s.starts_at>? AND s.starts_at<=?
+		AND s.study_id IN (SELECT id FROM studies WHERE status IN ('recruiting','fieldwork'))`, now(), hoursOn(control("reminder_hours").Max))
 	if err != nil {
 		return err
 	}
 	var problems []error
-	for _, x := range due {
+	for _, x := range soon {
+		policy, err := a.StudyPolicy(ctx, x.StudyID)
+		if err != nil {
+			return err
+		}
+		if policy.Get("reminders") == Off || x.StartsAt > reminderEdge(policy) {
+			continue
+		}
 		if err := a.remind(ctx, who, policy, x); err != nil {
 			problems = append(problems, fmt.Errorf("session %d: %w", x.ID, err))
 		}
@@ -38,8 +41,10 @@ func (a *App) Remind(ctx context.Context) error {
 }
 
 // reminderEdge is the latest start time that is due a reminder now.
-func reminderEdge(p Policy) string {
-	return time.Now().UTC().Add(time.Duration(p.Int("reminder_hours")) * time.Hour).Format(stamp)
+func reminderEdge(p Policy) string { return hoursOn(p.Int("reminder_hours")) }
+
+func hoursOn(n int) string {
+	return time.Now().UTC().Add(time.Duration(n) * time.Hour).Format(stamp)
 }
 
 func (a *App) remind(ctx context.Context, who Actor, policy Policy, x SlotView) error {

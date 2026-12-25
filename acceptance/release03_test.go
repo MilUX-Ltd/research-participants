@@ -71,7 +71,7 @@ func TestRemindersArePrepared(t *testing.T) {
 
 	b.post(study+"/sessions", "starts", time.Now().Add(40*time.Hour).Format("2006-01-02T15:04"), "minutes", "30").ok()
 	b.post(study+"/sessions/2", "participant", "P-0001").ok()
-	b.post("/policy/controls", "reminder_hours", "72").ok()
+	b.rules(study, "reminder_hours", "72").ok()
 	b.post("/participants/1/status", "status", "paused").ok()
 	s = s.again()
 	b = s.login("ada@example.org")
@@ -94,7 +94,7 @@ func TestRemindersArePrepared(t *testing.T) {
 	}
 	b.post(study+"/messages/1", "do", "sent_by_hand").ok()
 	b.get("/").ok().lacks("to send")
-	b.post("/policy/controls", "reminders", "sometimes").wants(422)
+	b.rules(study, "reminders", "sometimes").wants(422)
 }
 
 // mailbox is a mail server that offers encryption and keeps what it is sent.
@@ -195,7 +195,7 @@ func TestRemindersAreEmailed(t *testing.T) {
 	s := start(t, m.env()...)
 	b := s.admin("standard")
 	study := b.booked(40*time.Hour, "name", "Remy Minded", "email", "remy@example.org")
-	b.post("/policy/controls", "reminder_hours", "72").ok()
+	b.rules(study, "reminder_hours", "72").ok()
 	s = s.again(m.env()...)
 	eventually(t, "the email", func() bool { return strings.Contains(m.all(), "Dear Remy Minded") })
 	if got := m.all(); !strings.Contains(got, "To: remy@example.org") || strings.Contains(got, "{{") {
@@ -213,7 +213,7 @@ func TestRemindersAreEmailed(t *testing.T) {
 	b = s.login("ada@example.org")
 	b.post(study+"/sessions", "starts", time.Now().Add(80*time.Hour).Format("2006-01-02T15:04"), "minutes", "30").ok()
 	b.post(study+"/sessions/2", "participant", "P-0001").ok()
-	b.post("/policy/controls", "outbound_email", "off", "reminder_hours", "96").ok()
+	b.rules(study, "outbound_email", "off", "reminder_hours", "96").ok()
 	s = s.again(m.env()...)
 	b = s.login("ada@example.org")
 	eventually(t, "a prepared reminder", func() bool { return strings.Contains(b.get(study+"/messages").body, "Draft") })
@@ -508,7 +508,7 @@ func TestSurveys(t *testing.T) {
 	if !strings.Contains(out, "Good") || strings.Contains(out, "Sore back") || strings.Contains(out, "P-0002") {
 		t.Errorf("wrong answers for an assistant: %s", out)
 	}
-	b.post("/policy/controls", "ai_read_surveys", "off").ok()
+	b.rules(study, "ai_read_surveys", "off").ok()
 	if out, failed := a.call("survey_answers", map[string]any{"study": "S-001"}); !failed {
 		t.Errorf("answers were readable with the control off: %s", out)
 	}

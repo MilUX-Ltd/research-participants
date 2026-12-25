@@ -150,8 +150,11 @@ func (a *App) AddPanelQuestion(ctx context.Context, who Actor, q Question) error
 	if _, err := a.ownPanel(ctx, who, q.PanelID); err != nil {
 		return err
 	}
-	q, err := a.checkQuestion(ctx, q)
+	policy, err := a.Policy(ctx)
 	if err != nil {
+		return err
+	}
+	if q, err = checkQuestion(policy, q); err != nil {
 		return err
 	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
@@ -188,8 +191,12 @@ func (a *App) ownPanel(ctx context.Context, who Actor, id int64) (Panel, error) 
 }
 
 func (a *App) PublicPanel(ctx context.Context, token string) (Panel, error) {
-	if err := a.publicOn(ctx); err != nil {
+	p, err := a.Policy(ctx)
+	if err != nil {
 		return Panel{}, err
+	}
+	if !p.On("public_forms") {
+		return Panel{}, ErrNotFound
 	}
 	return one[Panel](ctx, a.DB, "SELECT "+panelColumns+" FROM panels x WHERE x.token=? AND x.open=1", token)
 }
@@ -215,8 +222,12 @@ func (a *App) JoinPanel(ctx context.Context, x Panel, in ParticipantInput, given
 	}
 	in.Source = PanelOwner(x.ID)
 	in.Fields = nil
+	policy, err := a.Policy(ctx)
+	if err != nil {
+		return err
+	}
 	return a.tx(ctx, func(tx *sql.Tx) error {
-		id, created, err := a.addParticipant(ctx, tx, who, in)
+		id, created, err := a.addParticipant(ctx, tx, who, policy, in)
 		if err != nil {
 			return err
 		}
@@ -490,7 +501,11 @@ func (a *App) SendPanelMessage(ctx context.Context, who Actor, panelID, id int64
 	if m.Status != "draft" && m.Status != "failed" {
 		return UserErr("This message has already been sent")
 	}
-	status, problem, err := a.deliver(ctx, m.Ref(), m.To, m.Subject, m.Body, byHand)
+	policy, err := a.Policy(ctx)
+	if err != nil {
+		return err
+	}
+	status, problem, err := a.deliver(policy, m.Ref(), m.To, m.Subject, m.Body, byHand)
 	if err != nil {
 		return err
 	}
