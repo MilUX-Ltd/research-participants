@@ -1,0 +1,7 @@
+.git
+dist
+mac
+docs
+acceptance
+*.db*
+*.key

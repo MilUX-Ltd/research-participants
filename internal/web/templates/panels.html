@@ -1,0 +1,4 @@
+{{define "main"}}<h1>Panels</h1><p class="lede">Groups of people who have agreed to hear about research.</p>
+{{if .D.List}}<ul class="cards">{{range .D.List}}<li class="card"><p><a href="/panels/{{.ID}}">{{.Name}}</a></p><p class="soft small">{{.Description}}</p><p class="small">{{.Members}} member{{if ne .Members 1}}s{{end}}. Sign-up is {{if .Open}}open{{else}}closed{{end}}.</p></li>{{end}}</ul>{{else}}<div class="card"><p>No panels yet.</p></div>{{end}}
+<h2>Make a panel</h2><form method="post">{{template "field" (map "Name" "name" "Label" "Name" "Value" (.F "name" "") "Need" true)}}{{template "area" (map "Name" "description" "Label" "Description" "Help" "People see this when they sign up" "Value" (.F "description" ""))}}<button>Make the panel</button></form>
+{{end}}

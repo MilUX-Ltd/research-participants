@@ -1,0 +1,17 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}
+<h2>Consent register</h2>
+{{if .D.Register}}<div class="scroll"><table><thead><tr><th>Participant</th><th>Consent</th><th>AI processing</th><th>Form</th><th>How</th><th>When</th></tr></thead><tbody>
+{{range .D.Register}}<tr><td><a href="/studies/{{$s.ID}}/people/{{.Participant}}">{{.Ref}}</a></td><td>{{template "tag" .Status}}</td><td>{{words .AI}}</td><td>Version {{.Version}}</td><td>{{words .Method}}<span class="soft small">recorded by {{.RecordedBy}}</span></td><td>{{when .DecidedAt}}{{with .WithdrawnAt}}<span class="soft small">withdrawn {{when .}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="soft">Nobody has been asked yet.</p>{{end}}
+<h2>Consent form</h2>
+{{with .D.Forms}}{{$f := index . 0}}<p>Version {{$f.Version}} was published on {{day $f.PublishedAt}}. Publishing again makes a new version, and earlier consents keep the wording people agreed to.</p>{{else}}<p>Write what people need to know, then what they are agreeing to. Check the starting text against your organisation's own consent form.</p>{{end}}
+{{$t := "Taking part in this research"}}{{$i := ""}}{{with .D.Forms}}{{$f := index . 0}}{{$t = $f.Title}}{{$i = $f.Info}}{{end}}
+<form method="post">
+{{template "field" (map "Name" "title" "Label" "Title" "Value" (.F "title" $t) "Need" true)}}
+{{template "area" (map "Name" "info" "Label" "Participant information" "Help" "Who is doing the research and why, what will happen, what is recorded, how long you keep it, who sees it, and how to withdraw or complain." "Value" (.F "info" $i) "Need" true)}}
+<h3>Statements</h3>
+{{range $n, $x := .D.Rows}}<div class="field"><label for="st{{$n}}">Statement {{add $n 1}}</label><textarea id="st{{$n}}" name="statement" rows="2">{{.Text}}</textarea>
+<label class="skip" for="kd{{$n}}">Kind of statement {{add $n 1}}</label><select id="kd{{$n}}" name="kind"><option value="required"{{if eq .Kind "required"}} selected{{end}}>Needed to take part</option><option value="optional"{{if eq .Kind "optional"}} selected{{end}}>Their choice</option><option value="ai"{{if eq .Kind "ai"}} selected{{end}}>Their choice about AI processing</option></select></div>{{end}}
+<button>Publish the form</button></form>
+{{if gt (len .D.Forms) 1}}<details><summary>Earlier versions</summary>{{range $n, $f := .D.Forms}}{{if $n}}<h3>Version {{$f.Version}}, {{day $f.PublishedAt}}</h3><p class="pre">{{$f.Info}}</p><ul>{{range $f.Statements}}<li>{{.Text}}</li>{{end}}</ul>{{end}}{{end}}</details>{{end}}
+{{end}}

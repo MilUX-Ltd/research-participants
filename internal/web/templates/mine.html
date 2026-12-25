@@ -1,0 +1,12 @@
+{{define "main"}}{{$s := .D.S}}{{$p := .D.P}}{{$u := .D.Path}}<h1>{{$s.Title}}</h1>
+{{if eq $p.Stage "withdrawn"}}<p class="lede">You have withdrawn from this research. Nobody will contact you about it again.</p><p>To have the details already held about you deleted, ask the research team.</p>
+{{else}}<p class="lede pre">{{$s.Purpose}}</p>
+{{if .D.Booked}}<h2>Your session</h2>{{range .D.Booked}}<div class="card"><p><strong>{{when .StartsAt}}</strong></p><p>{{.Minutes}} minutes{{with .Location}}, {{.}}{{end}}</p></div>{{end}}<p><a class="button quiet" href="{{$u}}/session.ics">Add to your calendar</a></p>{{end}}
+{{if eq $p.Consent "given"}}{{if not .D.Booked}}<h2>Book a session</h2>{{if and .D.Slots .D.Open}}<form method="post" action="{{$u}}/book"><fieldset class="field"><legend>Choose a time</legend>{{range .D.Slots}}<label class="tick"><input type="radio" name="slot" value="{{.ID}}" required><span>{{when .StartsAt}}<span class="help">{{.Minutes}} minutes{{with .Location}}, {{.}}{{end}}</span></span></label>{{end}}</fieldset><button>Book</button></form>{{else}}<p>There are no times to choose from yet. The research team will be in touch.</p>{{end}}{{end}}{{end}}
+{{with .D.Form}}<h2>{{.Title}}</h2><p class="pre">{{.Info}}</p>{{else}}<p>The research team is still preparing the information for this study. Come back later.</p>{{end}}
+{{if .D.Form}}{{if eq $p.Consent "given"}}<details><summary>What you agreed to</summary><p>You have given your consent. To change an answer, tell the research team, or withdraw below.</p><ul>{{range .D.Form.Statements}}<li>{{.Text}}</li>{{end}}</ul></details>
+{{else if .D.Open}}{{if eq $p.Consent "declined"}}<p><strong>You said no last time.</strong> You can leave it there, or answer again.</p>{{end}}
+<h2>Your consent</h2><form method="post" action="{{$u}}/consent"><input type="hidden" name="version" value="{{.D.Form.Version}}">{{template "statements" .}}
+{{template "field" (map "Name" "signature" "Label" "Type your name to sign" "Value" (.F "signature" "") "Need" true)}}<button>Save my answers</button></form>{{end}}{{end}}
+<details><summary>Withdraw from this research</summary><p>You do not need to give a reason. Any session you booked will be cancelled.</p><form method="post" action="{{$u}}/withdraw"><label class="tick"><input type="checkbox" name="confirm" required>I want to withdraw</label><button class="danger">Withdraw</button></form></details>{{end}}
+{{end}}

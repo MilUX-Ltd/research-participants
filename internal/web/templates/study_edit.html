@@ -1,0 +1,9 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}<h2>Change the details</h2>
+<form method="post" action="/studies/{{$s.ID}}/edit">
+{{template "study-fields" (map "Title" (.F "title" $s.Title) "Purpose" (.F "purpose" $s.Purpose) "Method" (.F "method" $s.Method) "Target" (.F "target" $s.Target) "Bases" .D.Bases "Basis" (.F "lawful_basis" $s.LawfulBasis))}}
+{{template "field" (map "Name" "controller" "Label" "Data controller" "Help" "The organisation that decides how the data is used. Participants see this." "Value" (.F "controller" $s.Controller))}}
+{{template "select" (map "Name" "ethics_status" "Label" "Ethics review" "Help" "Research with MOD people may need a MODREC opinion under JSP 536 before anyone is approached." "Options" (list "not_assessed" "not_required" "in_review" "approved" "refused") "Value" (.F "ethics_status" $s.EthicsStatus))}}
+{{template "field" (map "Name" "ethics_ref" "Label" "Ethics reference" "Help" "The reference, or who decided that review was not needed" "Value" (.F "ethics_ref" $s.EthicsRef))}}
+{{template "field" (map "Name" "gatekeeper" "Label" "Gatekeeper approval" "Help" "Who gave permission to approach people, and when" "Value" (.F "gatekeeper" $s.Gatekeeper))}}
+<button>Save</button></form>
+{{end}}

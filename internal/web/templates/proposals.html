@@ -1,0 +1,4 @@
+{{define "main"}}<h1>Suggestions</h1><p class="lede">Changes an AI assistant has asked to make. Nothing happens until a person approves it.</p>
+{{range .D.List}}<div class="card"><p><strong>{{or .Summary (words .Action)}}</strong></p><p class="soft small">{{.Assistant}}, {{when .CreatedAt}}</p>
+{{if eq .Status "waiting"}}<form class="row" method="post" action="/proposals/{{.ID}}"><button name="decision" value="approve">Approve</button><button class="quiet" name="decision" value="reject">Turn down</button></form>{{else}}<p class="small">{{template "tag" .Status}} by {{.DecidedBy}}, {{when .DecidedAt}}</p>{{end}}</div>{{else}}<div class="card"><p>No suggestions.</p></div>{{end}}
+{{end}}

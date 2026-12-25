@@ -1,0 +1,5 @@
+{{define "main"}}<h1>Audit log</h1>{{if .D.Broken}}<div class="note bad" role="alert"><p><strong>The log has been altered.</strong> {{.D.Broken}}</p></div>{{else}}<div class="note good"><p>No gaps or changes found in {{.D.Count}} entries.</p></div>{{end}}
+<p>Names are never written here, only reference numbers.</p>
+<div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>Through</th><th>What</th><th>About</th></tr></thead><tbody>{{range .D.List}}<tr><td>{{when .At}}</td><td>{{.Actor}}</td><td>{{words .Via}}</td><td class="mono">{{.Action}}</td><td>{{.Object}}<span class="soft small">{{.Detail}}</span></td></tr>{{end}}</tbody></table></div>
+{{with .D.Next}}<p><a href="/audit?before={{.}}">Older entries</a></p>{{end}}
+{{end}}

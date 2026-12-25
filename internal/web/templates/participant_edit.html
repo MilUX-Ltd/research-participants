@@ -1,0 +1,15 @@
+{{define "main"}}{{$p := .D.P}}<h1>{{.Title}}</h1>
+<form method="post" action="{{if .D.New}}/participants{{else}}/participants/{{$p.ID}}/edit{{end}}">
+{{template "field" (map "Name" "name" "Label" "Name" "Help" "A nickname or initials will do" "Value" (.F "name" $p.Name) "Need" true)}}
+{{template "field" (map "Name" "email" "Label" "Email address" "Type" "email" "Value" (.F "email" $p.Email))}}
+{{template "field" (map "Name" "phone" "Label" "Phone number" "Type" "tel" "Value" (.F "phone" $p.Phone))}}
+{{template "area" (map "Name" "access_needs" "Label" "Access needs" "Help" "What they need to take part. Record the need, and leave out the medical reason." "Value" (.F "access_needs" $p.AccessNeeds))}}
+{{template "area" (map "Name" "notes" "Label" "Notes" "Help" "They can ask to read this." "Value" (.F "notes" $p.Notes))}}
+<h2>Used to choose people</h2><p>These are stored against the participant number and may be shown to an AI assistant if one is allowed. Keep them general enough not to identify anyone.</p>
+{{template "field" (map "Name" "role" "Label" "Role" "Value" (.F "role" $p.Role))}}
+{{template "field" (map "Name" "affiliation" "Label" "Affiliation" "Help" "An organisation or type of organisation" "Value" (.F "affiliation" $p.Affiliation))}}
+{{template "field" (map "Name" "region" "Label" "Region" "Value" (.F "region" $p.Region))}}
+{{template "field" (map "Name" "tags" "Label" "Tags" "Help" "Separate with commas" "Value" (.F "tags" $p.Tags))}}
+{{template "select" (map "Name" "ai_ok" "Label" "Have they agreed to AI processing?" "Options" (list "unasked" "yes" "no") "Value" (.F "ai_ok" $p.AIOk))}}
+<button>Save</button></form>
+{{end}}

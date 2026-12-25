@@ -1,0 +1,8 @@
+{{define "main"}}{{template "study-head" .}}<h2>Fill in the screener with someone</h2>
+<form method="post">
+{{template "field" (map "Name" "name" "Label" "Their name" "Value" (.F "name" "") "Need" true)}}
+{{template "field" (map "Name" "email" "Label" "Email address" "Type" "email" "Value" (.F "email" ""))}}
+{{template "field" (map "Name" "phone" "Label" "Phone number" "Value" (.F "phone" ""))}}
+{{template "questions" .}}{{template "ai-question" "ai"}}
+<button>Save their answers</button></form>
+{{end}}

@@ -1,0 +1,22 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}{{$u := printf "/studies/%d" $s.ID}}
+{{if $s.PurgedAt}}<div class="note"><p>The personal data in this study was erased on {{day $s.PurgedAt}}.</p></div>{{end}}
+{{if and .D.Gaps (eq $s.Status "draft")}}<div class="note"><p><strong>Before you recruit</strong></p><ul>{{range .D.Gaps}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+<form class="inline" method="post" action="{{$u}}/status">{{template "select" (map "Name" "status" "Label" "Where is this study?" "Options" (list "draft" "recruiting" "fieldwork" "analysis" "closed") "Value" $s.Status)}}<button class="quiet">Update</button></form>
+<div class="head"><h2>Details</h2></div>
+<dl><dt>Purpose</dt><dd class="pre">{{$s.Purpose}}</dd><dt>Method</dt><dd>{{$s.Method}}</dd>
+<dt>People</dt><dd>{{$s.TookPart}}{{if $s.Target}} of {{$s.Target}}{{end}} took part, {{$s.People}} added</dd>
+<dt>Lawful basis</dt><dd>{{words $s.LawfulBasis}}</dd><dt>Data controller</dt><dd>{{$s.Controller}}</dd>
+<dt>Ethics review</dt><dd>{{words $s.EthicsStatus}}{{with $s.EthicsRef}}. {{.}}{{end}}</dd><dt>Gatekeeper</dt><dd>{{$s.Gatekeeper}}</dd>
+{{if $s.ReviewAt}}<dt>Retention review</dt><dd>{{day $s.ReviewAt}}</dd>{{end}}</dl>
+<p><a class="button quiet" href="{{$u}}/edit">Change the details</a></p>
+<h2>AI assistants</h2>
+{{if .Policy.On "ai_enabled"}}<p>{{if $s.AIAllowed}}Assistants can work on this study, within the limits an administrator has set.{{else}}This study is hidden from assistants.{{end}}</p>
+<form method="post" action="{{$u}}/ai"><input type="hidden" name="allowed" value="{{if $s.AIAllowed}}off{{else}}on{{end}}"><button class="quiet">{{if $s.AIAllowed}}Hide this study from AI{{else}}Allow AI on this study{{end}}</button></form>
+{{else}}<p>AI is switched off for the whole kit. An administrator can change that in Data and AI controls.</p>{{end}}
+<h2>Research pack</h2>
+<p>A zip of pseudonymised files for analysis: a page for each participant, the consent register and the sessions. It marks everyone who has not agreed to AI processing, so that their material can be kept away from AI tools.</p>
+<p><a class="button quiet" href="{{$u}}/pack.zip">Download the pack</a></p>
+<h2>Research team</h2>
+<ul>{{range .D.Members}}<li><form class="cell" method="post" action="{{$u}}/team">{{.Name}} ({{.Role}}){{if $.Admin}}<input type="hidden" name="user" value="{{.ID}}"><button class="quiet slim" name="remove" value="1">Remove<span class="skip"> {{.Name}}</span></button>{{end}}</form></li>{{end}}</ul>
+{{if and .Admin .D.Others}}<form class="inline" method="post" action="{{$u}}/team"><div class="field"><label for="user">Add someone</label><select id="user" name="user">{{range .D.Others}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div><button class="quiet">Add</button></form>{{end}}
+{{end}}

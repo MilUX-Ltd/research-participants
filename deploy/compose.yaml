@@ -1,0 +1,25 @@
+# Runs the kit behind Caddy, which gets and renews the TLS certificate.
+# 1. Point a DNS name at this machine.
+# 2. PARTICIPANTS_HOST=research.example.org docker compose up -d
+# 3. docker compose logs kit   shows the setup code for the first sign-in.
+services:
+  kit:
+    build: ..
+    restart: unless-stopped
+    environment:
+      PARTICIPANTS_URL: https://${PARTICIPANTS_HOST:?set the DNS name people will use}
+      PARTICIPANTS_TRUST_PROXY: "1"
+    volumes: [data:/data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${PARTICIPANTS_HOST} --to kit:8321
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    depends_on: [kit]
+volumes:
+  data:
+  caddy:

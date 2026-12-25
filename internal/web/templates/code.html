@@ -1,0 +1,7 @@
+{{define "main"}}{{if .D.First}}<h1>Set up your second sign-in step</h1>
+<p>Scan this with an authenticator app, then enter the six-digit code it shows.</p>
+{{qr .D.URI}}<p>No camera? Type this key into the app: <span class="mono">{{.D.Secret}}</span></p>
+{{else}}<h1>Enter your sign-in code</h1><p>Open your authenticator app and enter the six-digit code.</p>{{end}}
+<form method="post" action="/login/code"><div class="field"><label for="code">Code</label><input class="short" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required></div><button>Continue</button></form>
+<form method="post" action="/logout"><button class="quiet">Sign out</button></form>
+{{end}}

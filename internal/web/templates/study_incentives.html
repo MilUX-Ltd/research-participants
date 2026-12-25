@@ -1,0 +1,11 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}
+{{if .D.List}}<div class="scroll"><table><thead><tr><th>Participant</th><th>Amount</th><th>Kind</th><th>Status</th><th>Update</th></tr></thead><tbody>
+{{range .D.List}}<tr><td>{{.Ref}}</td><td>{{.Amount}}</td><td>{{.Kind}}</td><td>{{template "tag" .Status}}{{with .Reference}}<span class="soft small">{{.}}</span>{{end}}</td>
+<td>{{if or (eq .Status "due") (eq .Status "approved")}}<form class="cell" method="post" action="/studies/{{$s.ID}}/incentives/{{.ID}}"><select name="status" aria-label="Update the incentive for {{.Ref}}">{{if and (eq .Status "due") $.Admin}}<option value="approved">Approve</option>{{end}}<option value="given">Given</option><option value="declined">Declined</option></select><input name="reference" aria-label="Receipt or voucher reference" placeholder="Reference"><button class="quiet slim">Save</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="soft">No incentives recorded.</p>{{end}}
+<h2>Record an incentive</h2>
+{{if .Policy.On "incentive_approval"}}<p>An administrator approves each incentive before it is given. Serving personnel may not be able to accept one; check with the sponsor first.</p>{{end}}
+<form method="post"><div class="inline"><div class="field"><label for="participant">Participant</label><select id="participant" name="participant">{{range .D.People}}<option value="{{.Ref}}">{{or .Name .Ref}}</option>{{end}}</select></div>
+{{template "field" (map "Name" "amount" "Label" "Amount in pounds" "Value" (.F "amount" "") "Need" true)}}
+{{template "field" (map "Name" "kind" "Label" "Kind" "Value" (.F "kind" "Voucher") "Need" true)}}<button>Record it</button></div></form>
+{{end}}

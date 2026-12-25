@@ -1,0 +1,17 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}{{$p := .D.P}}{{$u := printf "/studies/%d/people/%d" $s.ID $p.ID}}
+<div class="head"><h2>{{or $p.Name $p.Ref}}</h2></div>
+<dl><dt>Participant</dt><dd><a href="/participants/{{$p.ID}}">{{$p.Ref}}</a></dd><dt>Stage</dt><dd>{{template "tag" $p.Stage}}</dd><dt>Consent</dt><dd>{{if $p.Consent}}{{template "tag" $p.Consent}}{{else}}Not yet{{end}}</dd><dt>AI processing</dt><dd>{{if $p.Consent}}{{words $p.ConsentAI}}{{else}}{{words $p.AIOk}}{{end}}</dd>
+{{range $p.Answers}}<dt>{{.Question}}</dt><dd>{{range $i, $v := .Values}}{{if $i}}, {{end}}{{$v}}{{else}}No answer{{end}}</dd>{{end}}</dl>
+{{if ne $p.Status "erased"}}
+{{if .Policy.On "public_forms"}}<h2>Their own page</h2><p>Here they can read the information, give or withdraw consent, and book a session. Send the link only to them.</p>
+{{if .D.Link}}<span class="link mono">{{.D.Link}}</span>{{else}}<form method="post" action="{{$u}}/link"><button class="quiet">Make their link</button></form>{{end}}{{end}}
+{{if .D.Form}}<details{{if .Error}} open{{end}}><summary>Record consent given another way</summary>
+<form method="post" action="{{$u}}/consent"><input type="hidden" name="version" value="{{.D.Form.Version}}">
+<p>Read {{.D.Form.Title}}, version {{.D.Form.Version}}, with the person and record what they said.</p>
+<p class="pre">{{.D.Form.Info}}</p>
+<div class="field"><label for="method">How did they give it?</label><select id="method" name="method"><option value="in person">In person</option><option value="paper form">Paper form</option><option value="spoken">Spoken, on the recording</option></select></div>
+{{template "statements" .}}
+{{template "field" (map "Name" "signature" "Label" "Name they signed with" "Value" (.F "signature" "") "Need" true)}}
+<button>Record their answers</button></form></details>{{end}}
+{{if and (eq $p.Consent "given") (ne $p.Stage "withdrawn")}}<details><summary>Record that they have withdrawn</summary><p>This ends their part in the study and frees any session they booked. They cannot be moved back.</p><form method="post" action="{{$u}}/withdraw"><button class="danger">Withdraw {{$p.Ref}}</button></form></details>{{end}}{{end}}
+{{end}}

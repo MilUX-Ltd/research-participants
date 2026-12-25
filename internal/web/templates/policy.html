@@ -1,0 +1,8 @@
+{{define "main"}}<h1>Data and AI controls</h1>
+<p class="lede">Current setting: {{$cur := .D.Current}}{{range .D.Presets}}{{if eq .Key $cur}}<strong>{{.Label}}</strong>{{end}}{{end}}{{if eq $cur "custom"}}<strong>Your own mix</strong>{{end}}</p>
+<details><summary>Start again from a preset</summary><form method="post" action="/policy"><fieldset class="field"><legend>This replaces every control below</legend>{{range .D.Presets}}<label class="tick"><input type="radio" name="preset" value="{{.Key}}"{{if eq .Key $cur}} checked{{end}}><span><strong>{{.Label}}</strong><span class="help">{{.Help}}</span></span></label>{{end}}</fieldset><button>Use this preset</button></form></details>
+<form method="post" action="/policy/controls">{{range $i, $g := .D.Groups}}<h2>{{index $.D.Names $i}}</h2>
+{{range $g}}{{$v := $.Policy.Get .Key}}<div class="control"><div><label for="{{.Key}}">{{.Label}}</label><span class="help" id="{{.Key}}-help">{{.Help}}{{if and (eq .Key "outbound_email") (not $.D.Mail)}} No mail server is configured, so nothing is sent.{{end}}</span></div>
+{{if .Options}}<select id="{{.Key}}" name="{{.Key}}" aria-describedby="{{.Key}}-help">{{range .Options}}<option value="{{.}}"{{if eq . $v}} selected{{end}}>{{choice .}}</option>{{end}}</select>{{else}}<input id="{{.Key}}" name="{{.Key}}" type="number" min="{{.Min}}" max="{{.Max}}" value="{{$v}}" aria-describedby="{{.Key}}-help">{{end}}</div>{{end}}{{end}}
+<p></p><button>Save the controls</button></form>
+{{end}}

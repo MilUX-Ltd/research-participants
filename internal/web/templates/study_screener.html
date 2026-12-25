@@ -1,0 +1,22 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}{{$u := printf "/studies/%d" $s.ID}}
+{{if .Policy.On "public_forms"}}<h2>Share the screener</h2>
+{{if or (eq $s.Status "recruiting") (eq $s.Status "fieldwork")}}<p>Anyone with this link can apply.</p>{{else}}<p>This link works once the study is recruiting.</p>{{end}}
+<span class="link mono">{{.D.Link}}</span>
+<details><summary>Show a QR code for a poster</summary>{{qr .D.Link}}</details>
+{{else}}<p>Public web forms are switched off, so fill in the screener with each person.</p>{{end}}
+{{if .D.Questions}}<p><a class="button quiet" href="{{$u}}/screener/fill">Fill in the screener with someone</a></p>{{end}}
+<h2>Questions</h2>
+{{if .D.Questions}}<div class="scroll"><table><thead><tr><th>Question</th><th>Choices</th><th>Qualifies</th><th><span class="skip">Remove</span></th></tr></thead><tbody>
+{{range .D.Questions}}<tr><td>{{.Label}}<span class="soft small">{{words .Kind}}{{if .Required}}, required{{end}}{{if .Sensitive}}, sensitive{{end}}</span></td><td class="pre">{{.Options}}</td><td class="pre">{{or .Accept "Any answer"}}</td>
+<td><form class="cell" method="post"><button class="quiet slim" name="delete" value="{{.ID}}">Remove<span class="skip"> {{.Label}}</span></button></form></td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="soft">No questions yet. Ask only what you need to choose people.</p>{{end}}
+<h2>Add a question</h2>
+<form method="post">
+{{template "field" (map "Name" "label" "Label" "Question" "Value" (.F "label" "") "Need" true)}}
+<div class="field"><label for="kind">Kind of answer</label>{{$k := .F "kind" "single"}}<select id="kind" name="kind"><option value="single"{{if eq $k "single"}} selected{{end}}>Choose one</option><option value="multiple"{{if eq $k "multiple"}} selected{{end}}>Choose any</option><option value="number"{{if eq $k "number"}} selected{{end}}>A number</option><option value="text"{{if eq $k "text"}} selected{{end}}>Free text</option></select></div>
+{{template "area" (map "Name" "options" "Label" "Choices" "Help" "One on each line. Leave empty for numbers and free text." "Value" (.F "options" ""))}}
+{{template "area" (map "Name" "accept" "Label" "Answers that qualify" "Help" "One on each line, copied from the choices. For a number, a range such as 18-65. Leave empty to accept any answer." "Value" (.F "accept" ""))}}
+<label class="tick"><input type="checkbox" name="required" checked>People must answer this</label>
+{{if .Policy.On "sensitive_questions"}}<label class="tick"><input type="checkbox" name="sensitive"><span>This asks for sensitive data<span class="help">Health, ethnicity, religion, politics, sexuality, biometrics or trade union membership. AI never sees the answers.</span></span></label>{{else}}<p class="soft small">Sensitive questions, such as health or ethnicity, are switched off.</p>{{end}}
+<button>Add the question</button></form>
+{{end}}

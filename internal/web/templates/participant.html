@@ -1,0 +1,13 @@
+{{define "main"}}{{$p := .D.P}}{{$u := printf "/participants/%d" $p.ID}}<p class="small"><a href="/participants">People</a></p>
+<div class="head"><h1>{{or $p.Name $p.Ref}}</h1><div class="row"><span class="mono soft">{{$p.Ref}}</span>{{template "tag" $p.Status}}</div></div>
+{{if eq $p.Status "erased"}}<div class="note"><p>This person's details have been erased. Only the number is kept, so that totals still add up.</p></div>{{else}}
+<dl>{{if $p.Name}}<dt>Email</dt><dd>{{$p.Email}}</dd><dt>Phone</dt><dd>{{$p.Phone}}</dd><dt>Access needs</dt><dd class="pre">{{$p.AccessNeeds}}</dd><dt>Notes</dt><dd class="pre">{{$p.Notes}}</dd>{{end}}
+<dt>Role</dt><dd>{{$p.Role}}</dd><dt>Affiliation</dt><dd>{{$p.Affiliation}}</dd><dt>Region</dt><dd>{{$p.Region}}</dd><dt>Tags</dt><dd>{{$p.Tags}}</dd>
+<dt>AI processing</dt><dd>{{words $p.AIOk}}</dd><dt>Came from</dt><dd>{{$p.Source}}</dd><dt>Added</dt><dd>{{day $p.CreatedAt}}</dd><dt>Retention review</dt><dd>{{day $p.ReviewAt}}</dd></dl>
+<div class="row">{{if $p.Name}}<a class="button quiet" href="{{$u}}/edit">Change these details</a>{{end}}{{if .Admin}}<a class="button quiet" href="{{$u}}/export">Export everything held</a>{{end}}</div>
+<h2>Contact</h2><form class="inline" method="post" action="{{$u}}/status">{{template "select" (map "Name" "status" "Label" "Can you contact them?" "Options" (list "active" "paused" "do_not_contact") "Value" $p.Status)}}<button class="quiet">Update</button></form>{{end}}
+<h2>Studies</h2>{{if .D.Studies}}<ul>{{range .D.Studies}}<li><a href="/studies/{{.ID}}/people/{{$p.ID}}">{{.Title}}</a></li>{{end}}</ul>{{else}}<p class="soft">Not in any study you can see.</p>{{end}}
+{{if and .Admin (ne $p.Status "erased")}}<details{{if .Error}} open{{end}}><summary>Erase this person</summary>
+<p>This removes their name, contact details, notes, screener answers, signatures and messages for good. Older backups still hold them until you delete those.</p>
+<form class="inline" method="post" action="{{$u}}/erase">{{template "field" (map "Name" "confirm" "Label" (printf "Type %s to confirm" $p.Ref) "Need" true)}}<button class="danger">Erase for good</button></form></details>{{end}}
+{{end}}
