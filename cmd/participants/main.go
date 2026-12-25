@@ -1,0 +1,232 @@
+// Command participants runs the research participant kit: a web server, an MCP
+// connector and a few maintenance commands in one program.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"syscall"
+	"time"
+	_ "time/tzdata" // so that time zones work on a bare server or container
+
+	"github.com/milux-ltd/research-participants/internal/core"
+	"github.com/milux-ltd/research-participants/internal/mcpserver"
+	"github.com/milux-ltd/research-participants/internal/web"
+)
+
+// version is set when a release is built.
+var version = "dev"
+
+const usage = `Research Participants %s
+
+Usage:
+  participants serve          run the kit (the default)
+  participants mcp            run the MCP connector over stdin and stdout
+  participants backup FILE    write a copy of the database to FILE
+  participants verify-audit   check that the audit log is whole
+  participants health         check that a running server answers
+  participants version        print the version
+
+Settings come from the environment. See docs/install.md.
+`
+
+func main() {
+	log.SetFlags(log.LstdFlags | log.LUTC)
+	command := "serve"
+	if len(os.Args) > 1 {
+		command = os.Args[1]
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, command, os.Args[min(2, len(os.Args)):]); err != nil {
+		fmt.Fprintln(os.Stderr, "participants:", err)
+		stop()
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, command string, args []string) error {
+	switch command {
+	case "serve":
+		return serve(ctx)
+	case "health":
+		return health()
+	case "version", "--version":
+		fmt.Println(version)
+		return nil
+	case "help", "-h", "--help":
+		fmt.Printf(usage, version)
+		return nil
+	case "mcp", "backup", "verify-audit":
+	default:
+		fmt.Fprintf(os.Stderr, usage, version)
+		return fmt.Errorf("there is no command called %q", command)
+	}
+
+	app, err := open(false)
+	if err != nil {
+		return err
+	}
+	defer app.DB.Close()
+	switch command {
+	case "mcp":
+		return mcpserver.Stdio(ctx, app, version, os.Getenv("PARTICIPANTS_TOKEN"))
+	case "backup":
+		if len(args) != 1 {
+			return errors.New("say where to write the backup, for example: participants backup /backups/participants.db")
+		}
+		if err := app.Backup(ctx, args[0]); err != nil {
+			return err
+		}
+		fmt.Println("Backup written. It cannot be opened without the key file, which is not in it. Keep a copy of the key somewhere else.")
+		return nil
+	default:
+		n, err := app.VerifyAudit(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("No gaps or changes found in %d entries.\n", n)
+		return nil
+	}
+}
+
+func env(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// open finds the data folder. Only serve may create one.
+func open(create bool) (*core.App, error) {
+	dir := os.Getenv("PARTICIPANTS_DATA")
+	if dir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return nil, fmt.Errorf("set PARTICIPANTS_DATA to the folder for the kit's data: %w", err)
+		}
+		dir = filepath.Join(base, "Research Participants")
+	}
+	if !create {
+		if _, err := os.Stat(filepath.Join(dir, "participants.db")); err != nil {
+			return nil, fmt.Errorf("there is no kit data in %s; set PARTICIPANTS_DATA to the right folder", dir)
+		}
+	}
+	app, err := core.Open(dir, os.Getenv("PARTICIPANTS_KEY_FILE"))
+	if err != nil {
+		return nil, err
+	}
+	if app.Zone, err = time.LoadLocation(env("PARTICIPANTS_TIME_ZONE", "Europe/London")); err != nil {
+		app.DB.Close()
+		return nil, fmt.Errorf("PARTICIPANTS_TIME_ZONE: %w", err)
+	}
+	if create {
+		log.Printf("data folder: %s", dir)
+	}
+	return app, nil
+}
+
+func loopback(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
+}
+
+func serve(ctx context.Context) error {
+	addr := env("PARTICIPANTS_ADDR", "127.0.0.1:8321")
+	listen, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer listen.Close()
+	app, err := open(true)
+	if err != nil {
+		return err
+	}
+	defer app.DB.Close()
+
+	app.URL = strings.TrimSuffix(env("PARTICIPANTS_URL", "http://"+listen.Addr().String()), "/")
+	u, err := url.Parse(app.URL)
+	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" || u.Path != "" {
+		return errors.New("PARTICIPANTS_URL must look like https://research.example.org, with no path")
+	}
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	app.Networked = !loopback(host) || !loopback(u.Hostname())
+	if app.Networked && u.Scheme != "https" && !loopback(u.Hostname()) {
+		log.Print("WARNING: PARTICIPANTS_URL is not https, so sign-ins and personal data can be read on the network. Put the kit behind a TLS proxy.")
+	}
+	if h := os.Getenv("PARTICIPANTS_SMTP_HOST"); h != "" {
+		m := core.SMTP{Host: h, Port: env("PARTICIPANTS_SMTP_PORT", "587"), User: os.Getenv("PARTICIPANTS_SMTP_USER"),
+			Password: os.Getenv("PARTICIPANTS_SMTP_PASSWORD"), From: os.Getenv("PARTICIPANTS_SMTP_FROM")}
+		if m.From == "" {
+			return errors.New("set PARTICIPANTS_SMTP_FROM to the address messages come from")
+		}
+		app.Mailer = m
+	}
+
+	s := &web.Server{App: app, Version: version, TrustProxy: os.Getenv("PARTICIPANTS_TRUST_PROXY") == "1",
+		MCP: mcpserver.HTTP(app, version, web.Local)}
+	needs, err := app.NeedsSetup(ctx)
+	if err != nil {
+		return err
+	}
+	if needs && app.Networked {
+		s.SetupCode = core.NewToken()[:12]
+		log.Printf("first run: open %s/setup and enter the setup code %s", app.URL, s.SetupCode)
+	}
+	handler, err := s.Handler()
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute}
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(listen) }()
+	log.Printf("Research Participants %s is running at %s", version, app.URL)
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+	}
+	stopping, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(stopping)
+}
+
+// health is for container and service checks, where there may be no curl.
+func health() error {
+	_, port, err := net.SplitHostPort(env("PARTICIPANTS_ADDR", "127.0.0.1:8321"))
+	if err != nil {
+		return err
+	}
+	c := http.Client{Timeout: 5 * time.Second}
+	r, err := c.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return err
+	}
+	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		return fmt.Errorf("the server answered %s", r.Status)
+	}
+	return nil
+}
+
+func init() {
+	if version != "dev" {
+		return
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && strings.HasPrefix(info.Main.Version, "v") && !strings.HasPrefix(info.Main.Version, "v0.0.0-") {
+		version = strings.TrimPrefix(info.Main.Version, "v")
+	}
+}

@@ -1,0 +1,5 @@
+{{define "main"}}<h1>Start a study</h1>
+<form method="post" action="/studies">
+{{template "study-fields" (map "Title" (.F "title" "") "Purpose" (.F "purpose" "") "Method" (.F "method" "") "Target" (.F "target" "") "Bases" .D.Bases "Basis" (.F "lawful_basis" ""))}}
+<button>Start the study</button></form>
+{{end}}

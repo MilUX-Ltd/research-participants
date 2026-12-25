@@ -1,0 +1,7 @@
+{{define "main"}}<h1>Settings</h1><ul class="cards">
+{{if .Admin}}<li class="card"><p><a href="/policy">Data and AI controls</a></p><p class="soft small">What people, this server and AI assistants may do</p></li>
+<li class="card"><p><a href="/users">Team</a></p><p class="soft small">Administrators and researchers</p></li>
+<li class="card"><p><a href="/retention">Retention reviews</a></p><p class="soft small">Personal data that is due to be checked or erased</p></li>
+<li class="card"><p><a href="/audit">Audit log</a></p><p class="soft small">Who did what, and proof that the record is whole</p></li>{{end}}
+<li class="card"><p><a href="/account">Your account</a></p><p class="soft small">Password and AI assistant connections</p></li></ul>
+{{end}}

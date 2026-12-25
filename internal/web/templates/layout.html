@@ -1,0 +1,93 @@
+{{define "head"}}<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Error}}Problem: {{end}}{{.Title}} | Research Participants</title>
+<link rel="stylesheet" href="/static/style.css?{{.Version}}">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the main content</a>{{end}}
+
+{{define "notices"}}
+{{if and .Error (ne .Title "Sorry")}}<div class="note bad" role="alert"><p><strong>There is a problem.</strong> {{.Error}}</p></div>{{end}}
+{{with .Done}}<div class="note good" role="status"><p>{{.}}</p></div>{{end}}{{end}}
+
+{{define "layout"}}{{template "head" .}}
+<header class="top"><div class="wrap">
+<a class="brand" href="/">Research Participants</a>
+<nav aria-label="Main">
+<a href="/studies">Studies</a>
+<a href="/participants">People</a>
+<a href="/panels">Panels</a>
+<a href="/proposals">Suggestions{{if .Waiting}} <span class="count">{{.Waiting}}<span class="skip"> waiting</span></span>{{end}}</a>
+<a class="push" href="/settings">Settings</a>
+</nav>
+<form class="cell" method="post" action="/logout"><button class="quiet slim">Sign out</button></form>
+</div></header>
+<div class="wrap"><main id="main">
+{{template "notices" .}}
+{{template "main" .}}
+</main></div>
+<footer><div class="wrap">Signed in as {{.User.Name}}. Version {{.Version}}.</div></footer>
+</body></html>
+{{end}}
+
+{{define "plain"}}{{template "head" .}}
+<div class="wrap narrow"><main id="main">
+{{template "notices" .}}
+{{template "main" .}}
+</main></div>
+</body></html>
+{{end}}
+
+{{define "field"}}<div class="field"><label for="{{.Name}}">{{.Label}}</label>
+{{with .Help}}<span class="help" id="{{$.Name}}-help">{{.}}</span>{{end}}
+<input id="{{.Name}}" name="{{.Name}}" type="{{or .Type "text"}}" value="{{if .Value}}{{.Value}}{{end}}"{{with .Class}} class="{{.}}"{{end}}{{with .Auto}} autocomplete="{{.}}"{{end}}{{if .Need}} required{{end}}{{if .Help}} aria-describedby="{{.Name}}-help"{{end}}></div>{{end}}
+
+{{define "area"}}<div class="field"><label for="{{.Name}}">{{.Label}}</label>
+{{with .Help}}<span class="help" id="{{$.Name}}-help">{{.}}</span>{{end}}
+<textarea id="{{.Name}}" name="{{.Name}}"{{if .Need}} required{{end}}{{if .Help}} aria-describedby="{{.Name}}-help"{{end}}>{{if .Value}}{{.Value}}{{end}}</textarea></div>{{end}}
+
+{{define "select"}}<div class="field"><label for="{{.Name}}">{{.Label}}</label>
+{{with .Help}}<span class="help" id="{{$.Name}}-help">{{.}}</span>{{end}}
+<select id="{{.Name}}" name="{{.Name}}"{{if .Help}} aria-describedby="{{.Name}}-help"{{end}}>{{range .Options}}<option value="{{.}}"{{if eq . $.Value}} selected{{end}}>{{or (words .) "Choose"}}</option>{{end}}</select></div>{{end}}
+
+{{define "tag"}}<span class="tag{{if has (list "qualifies" "given" "active" "recruiting" "approved" "took_part" "done" "yes") .}} good{{else if has (list "does_not_qualify" "withdrawn" "declined" "refused" "erased" "do_not_contact" "failed" "no") .}} bad{{end}}">{{words .}}</span>{{end}}
+
+{{define "questions"}}{{range .D.Questions}}{{$name := printf "q%d" .ID}}{{$given := index $.D.Posted $name}}
+{{if eq .Kind "text" "number"}}<div class="field"><label for="{{$name}}">{{.Label}}{{if not .Required}} <span class="soft">(optional)</span>{{end}}</label>
+<input id="{{$name}}" name="{{$name}}"{{if eq .Kind "number"}} inputmode="numeric" class="short"{{end}} value="{{range $given}}{{.}}{{end}}"></div>
+{{else}}<fieldset class="field"><legend>{{.Label}}{{if not .Required}} <span class="soft">(optional)</span>{{end}}{{if eq .Kind "multiple"}}<span class="help">Choose all that apply</span>{{end}}</legend>
+{{$type := "radio"}}{{if eq .Kind "multiple"}}{{$type = "checkbox"}}{{end}}
+{{range .OptionList}}<label class="tick"><input type="{{$type}}" name="{{$name}}" value="{{.}}"{{if has $given .}} checked{{end}}>{{.}}</label>{{end}}</fieldset>{{end}}
+{{end}}{{end}}
+
+{{define "ai-question"}}<fieldset class="field"><legend>Can AI tools be used to process your information?<span class="help">For example, to help the researchers organise their notes. You can say no and still be considered.</span></legend>
+<label class="tick"><input type="radio" name="{{.}}" value="yes">Yes</label>
+<label class="tick"><input type="radio" name="{{.}}" value="no">No</label></fieldset>{{end}}
+
+{{define "statements"}}{{range $i, $s := .D.Form.Statements}}{{$n := printf "s%d" (add $i 1)}}{{$v := index $.D.Posted $n}}
+<fieldset class="field"><legend>{{.Text}}{{if eq .Kind "required"}}<span class="help">You need to agree to this to take part.</span>{{else}}<span class="help">Your choice. You can say no and still take part.</span>{{end}}</legend>
+<input type="hidden" name="{{$n}}_shown" value="1">
+<div class="ticks"><label class="tick"><input type="radio" name="{{$n}}" value="yes"{{if has $v "yes"}} checked{{end}}>Yes</label>
+<label class="tick"><input type="radio" name="{{$n}}" value="no"{{if has $v "no"}} checked{{end}}>No</label></div></fieldset>{{end}}{{end}}
+
+{{define "study-head"}}{{with .D.S}}<p class="small"><a href="/studies">Studies</a></p>
+<div class="head"><h1>{{.Title}}</h1><div class="row"><span class="mono soft">{{.Ref}}</span>{{template "tag" .Status}}</div></div>
+{{$b := printf "/studies/%d" .ID}}<nav class="tabs" aria-label="Study">
+{{range list "overview" "screener" "consent" "people" "sessions" "incentives" "messages"}}<a href="{{$b}}{{if ne . "overview"}}/{{.}}{{end}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{words .}}</a>
+{{end}}</nav>{{end}}{{end}}
+
+{{define "study-list"}}{{if .}}<ul class="cards">{{range .}}<li class="card"><p><a href="/studies/{{.ID}}">{{.Title}}</a></p>
+<p class="row small">{{template "tag" .Status}}<span class="mono soft">{{.Ref}}</span></p>
+<p class="small soft">{{.TookPart}}{{if .Target}} of {{.Target}}{{end}} took part. {{.People}} recruited so far.</p></li>{{end}}</ul>
+{{else}}<div class="card"><p><strong>No studies yet.</strong></p><p>A study holds its screener, consent form, people, sessions and incentives.</p></div>{{end}}{{end}}
+
+{{define "study-fields"}}
+{{template "field" (map "Name" "title" "Label" "Title" "Value" .Title "Need" true)}}
+{{template "area" (map "Name" "purpose" "Label" "Purpose" "Help" "What you want to learn, in plain words. Participants see this." "Value" .Purpose)}}
+{{template "field" (map "Name" "method" "Label" "Method" "Help" "For example: interviews, usability tests, a diary study" "Value" .Method)}}
+{{template "field" (map "Name" "target" "Label" "How many people do you need?" "Value" .Target "Class" "short")}}
+{{template "select" (map "Name" "lawful_basis" "Label" "Lawful basis" "Help" "Under UK GDPR. Your data protection lead can advise." "Options" .Bases "Value" .Basis)}}{{end}}

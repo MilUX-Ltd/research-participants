@@ -1,0 +1,8 @@
+{{define "main"}}<div class="head"><h1>Your studies</h1><a class="button" href="/studies/new">Start a study</a></div>
+{{if or .Waiting .D.Due}}<div class="note">{{if .Waiting}}<p><a href="/proposals">{{.Waiting}} AI suggestion{{if ne .Waiting 1}}s{{end}} waiting for a decision</a></p>{{end}}{{if .D.Due}}<p><a href="/retention">{{.D.Due}} record{{if ne .D.Due 1}}s{{end}} due for a retention review</a></p>{{end}}</div>{{end}}
+{{template "study-list" .D.Studies}}
+<h2>Next sessions</h2>
+{{if .D.Sessions}}<div class="scroll"><table><thead><tr><th>When</th><th>Study</th><th>Where</th><th>Who</th></tr></thead><tbody>
+{{range .D.Sessions}}<tr><td>{{when .StartsAt}}</td><td><a href="/studies/{{.StudyID}}/sessions">{{sref .StudyID}}</a></td><td>{{.Location}}</td><td>{{if .Participant.Valid}}<a href="/participants/{{.Participant.Int64}}">{{pref .Participant.Int64}}</a>{{else}}Open{{end}}</td></tr>{{end}}
+</tbody></table></div>{{else}}<p class="soft">Nothing is booked.</p>{{end}}
+{{end}}

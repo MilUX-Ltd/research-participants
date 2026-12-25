@@ -1,0 +1,9 @@
+{{define "main"}}{{template "study-head" .}}{{$s := .D.S}}
+{{if .D.People}}<div class="scroll"><table><thead><tr><th>Participant</th><th>Stage</th><th>Screener</th><th>Consent</th></tr></thead><tbody>
+{{range .D.People}}<tr><td><a href="/studies/{{$s.ID}}/people/{{.ID}}">{{or .Name .Ref}}</a><span class="soft small mono">{{.Ref}}</span></td>
+<td><form class="cell" method="post" action="/studies/{{$s.ID}}/people/{{.ID}}/stage">{{if eq .Stage "withdrawn"}}{{template "tag" .Stage}}{{else}}{{$st := .Stage}}<select name="stage" aria-label="Stage for {{.Ref}}">{{range $.D.Stages}}<option value="{{.}}"{{if eq . $st}} selected{{end}}>{{words .}}</option>{{end}}</select><button class="quiet slim">Move</button>{{end}}</form></td>
+<td>{{if .Outcome}}{{template "tag" .Outcome}}{{else}}<span class="soft">Not filled in</span>{{end}}</td><td>{{if .Consent}}{{template "tag" .Consent}}{{else}}<span class="soft">Not yet</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="soft">Nobody yet. Add someone below, or share the screener.</p>{{end}}
+<h2>Add someone</h2>
+<form class="inline" method="post">{{template "field" (map "Name" "participant" "Label" "Participant number" "Help" "For example P-0001, from the People page" "Value" (.F "participant" "") "Need" true)}}<button>Add to the study</button></form>
+{{end}}

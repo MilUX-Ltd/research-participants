@@ -1,0 +1,6 @@
+{{define "main"}}<h1>Import people</h1>
+{{if .D.Added}}<div class="note good" role="status"><p>{{.D.Added}} added. {{.D.Known}} were already here and were left as they were.</p></div>{{end}}
+<p>Upload a CSV file. The first row must name the columns. Only <code>name</code> is needed; these are also read: <code>email</code>, <code>phone</code>, <code>access_needs</code>, <code>notes</code>, <code>role</code>, <code>affiliation</code>, <code>region</code>, <code>tags</code>, <code>ai_processing</code> (yes or no).</p>
+<p>If any row is wrong, nothing is imported.</p>
+<form method="post" enctype="multipart/form-data"><div class="field"><label for="file">CSV file</label><input id="file" type="file" name="file" accept=".csv,text/csv" required></div><button>Import</button></form>
+{{end}}

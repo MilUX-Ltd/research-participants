@@ -1,0 +1,7 @@
+{{define "main"}}<div class="head"><h1>People</h1>{{if .D.CanAdd}}<a class="button" href="/participants/new">Add a person</a>{{end}}</div>
+<form class="inline" method="get">{{template "field" (map "Name" "q" "Label" "Search" "Value" .D.Q "Type" "search")}}{{template "select" (map "Name" "status" "Label" "Status" "Options" (list "" "active" "paused" "do_not_contact" "erased") "Value" .D.Status)}}<button class="quiet">Search</button></form>
+{{if .D.List}}<div class="scroll"><table><thead><tr><th>Participant</th><th>Role</th><th>Affiliation</th><th>Studies</th><th>AI processing</th><th>Status</th></tr></thead><tbody>
+{{range .D.List}}<tr><td><a href="/participants/{{.ID}}">{{or .Name .Ref}}</a><span class="soft small mono">{{.Ref}}</span></td><td>{{.Role}}</td><td>{{.Affiliation}}</td><td>{{.Studies}}</td><td>{{words .AIOk}}</td><td>{{template "tag" .Status}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<div class="card"><p>{{if or .D.Q .D.Status}}Nobody matches that search.{{else}}Nobody yet.{{end}}</p></div>{{end}}
+<p class="row">{{if .Admin}}<a href="/participants/import">Import from a spreadsheet</a>{{end}}{{if .D.CanExport}}<a href="/participants/export.csv">Export as CSV</a>{{end}}</p>
+{{end}}

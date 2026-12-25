@@ -1,0 +1,6 @@
+{{define "main"}}<h1>Connect your assistant</h1><div class="note"><p><strong>Copy this token now.</strong> It is not shown again.</p></div>
+<span class="link mono">{{.D.Secret}}</span>
+<h2>Over HTTP</h2><p>Give your assistant this address, with the token as a bearer token.</p><span class="link mono">{{.D.URL}}</span>
+<p>In Claude Code:</p><span class="link mono">claude mcp add --transport http participants {{.D.URL}} --header "Authorization: Bearer {{.D.Secret}}"</span>
+<h2>On this computer</h2><p>Assistants that start a program themselves can run <code>participants mcp</code> with <code>PARTICIPANTS_TOKEN</code> set to the token.</p><p><a href="/account">Back to your account</a></p>
+{{end}}

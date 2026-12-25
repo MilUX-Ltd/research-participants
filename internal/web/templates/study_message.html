@@ -1,0 +1,8 @@
+{{define "main"}}{{template "study-head" .}}{{$m := .D.M}}<h2>{{$m.Subject}}</h2>
+<dl><dt>To</dt><dd>{{or $m.To "Hidden, or no email address"}} ({{$m.Ref}})</dd><dt>Status</dt><dd>{{template "tag" $m.Status}}</dd><dt>Written by</dt><dd>{{$m.Author}}</dd></dl>
+<div class="card pre">{{$m.Body}}</div>
+{{if or (eq $m.Status "draft") (eq $m.Status "failed")}}<form class="row" method="post">
+{{if .D.CanSend}}<button name="do" value="send">Send now</button>{{end}}
+<button class="quiet" name="do" value="sent_by_hand">I have sent this myself</button><button class="danger" name="do" value="delete">Delete the draft</button></form>
+{{if not .D.CanSend}}<p class="soft">This server does not send email. Copy the text into your own mail system.</p>{{end}}{{end}}
+{{end}}
