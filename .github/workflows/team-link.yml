@@ -23,21 +23,21 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          mkdir bin; x=$(go env GOEXE)
-          (cd kit && CGO_ENABLED=0 go build -o ../bin/kit$x ./cmd/participants)
-          (cd team-link && CGO_ENABLED=0 go build -o ../bin/team-link$x . && CGO_ENABLED=0 go test -c -o ../bin/trial$x .)
+          mkdir built; x=$(go env GOEXE)
+          (cd kit && CGO_ENABLED=0 go build -o ../built/kit$x ./cmd/participants)
+          (cd team-link && CGO_ENABLED=0 go build -o ../built/team-link$x . && CGO_ENABLED=0 go test -c -o ../built/trial$x .)
       - name: Two computers, a router and a file server
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q && sudo apt-get install -yq samba cifs-utils tcpdump linux-modules-extra-$(uname -r) >/dev/null
           sudo systemctl stop smbd nmbd || true
-          sudo bash team-link/trial/linux.sh "$PWD/bin"
+          sudo bash team-link/trial/linux.sh "$PWD/built"
       - name: Two Windows computers
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           docker pull -q mcr.microsoft.com/windows/servercore:ltsc2022
-          team-link/trial/windows.ps1 "$PWD\bin"
+          team-link/trial/windows.ps1 "$PWD\built"
   two-windows-computers:
     runs-on: windows-2022
     timeout-minutes: 25
