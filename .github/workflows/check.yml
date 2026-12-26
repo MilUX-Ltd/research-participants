@@ -67,6 +67,15 @@ jobs:
       - run: windows/build.sh 0.0.0
       - run: windows/smoke.ps1 -Zip dist/Research-Participants-0.0.0-windows.zip -Picture dist/screen.png
         shell: pwsh
+      - name: Show the picture in the log
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $i = [System.Drawing.Image]::FromFile("$PWD/dist/screen.png")
+          $i.Save("$PWD/dist/s.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          'PIC ' + $i.Width + 'x' + $i.Height
+          [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/dist/s.jpg"), 'InsertLineBreaks') -split "`r`n" | % { "B64 $_" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
