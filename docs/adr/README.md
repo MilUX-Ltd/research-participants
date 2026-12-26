@@ -75,3 +75,9 @@ A kit with one administrator had no answer to a forgotten password. Someone who 
 ## 17. Touch ID proves who is at the Mac, and nothing more
 
 macOS tells the app that the owner of the Mac account is there. The app then runs the bundled program, which makes a link that signs in the one linked account. Nothing secret is kept, so there is nothing to steal or to break when the app updates. The cost is that the Mac account becomes the key to that person's kit, so an administrator has to allow it and the person has to link it. It never counts as the second step.
+
+## 18. On Windows, the browser is the app
+
+Double-clicking the program starts the kit, opens it in the person's own browser, and shows a small standard Windows window for stopping it. A window with the pages inside, like the Mac app's, would need a browser component, a second language or a large dependency. The cost is that the kit is one tab among many.
+
+It is a zip and not an installer, because many people on managed computers cannot install anything. There are two copies of the program: Windows decides when a program is built whether it has a console, and typed commands need one.

@@ -56,6 +56,8 @@ func main() {
 	command := "serve"
 	if len(os.Args) > 1 {
 		command = os.Args[1]
+	} else if inWindow() {
+		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -72,7 +74,7 @@ func main() {
 func run(ctx context.Context, command string, args []string) error {
 	switch command {
 	case "serve":
-		return serve(ctx)
+		return serve(ctx, func(*core.App, string) {})
 	case "health":
 		return health()
 	case "version", "--version":
@@ -142,7 +144,7 @@ func env(name, fallback string) string {
 func open(create bool) (*core.App, error) {
 	dir := os.Getenv("PARTICIPANTS_DATA")
 	if dir == "" {
-		base, err := os.UserConfigDir()
+		base, err := settingsDir()
 		if err != nil {
 			return nil, fmt.Errorf("set PARTICIPANTS_DATA to the folder for the kit's data: %w", err)
 		}
@@ -177,7 +179,9 @@ func address(listening string) string {
 	return strings.TrimSuffix(env("PARTICIPANTS_URL", "http://"+listening), "/")
 }
 
-func serve(ctx context.Context) error {
+// serve runs the kit until something stops it. It calls started once people can
+// open it, with the setup code if this is a first run that needs one.
+func serve(ctx context.Context, started func(app *core.App, setupCode string)) error {
 	addr := env("PARTICIPANTS_ADDR", "127.0.0.1:8321")
 	listen, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -248,6 +252,7 @@ func serve(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listen) }()
 	log.Printf("Research Participants %s is running at %s", version, app.URL)
+	started(app, s.SetupCode)
 	working, stopWork := context.WithCancel(ctx)
 	idle := make(chan struct{})
 	go func() { app.RunReminders(working); close(idle) }()

@@ -56,7 +56,7 @@ func absolute(path string) string {
 
 // Open opens the database in dir, creating it and its key on first use.
 func Open(dir, keyFile string) (*App, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := privateDir(dir); err != nil {
 		return nil, err
 	}
 	path := filepath.Join(dir, "participants.db")
@@ -74,7 +74,7 @@ func Open(dir, keyFile string) (*App, error) {
 		return nil, err
 	}
 	if fresh {
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o600)
+		f, err := openPrivate(path, os.O_CREATE|os.O_WRONLY)
 		if err != nil {
 			return nil, err
 		}
@@ -149,7 +149,7 @@ func (a *App) Backup(ctx context.Context, path string) error {
 	if _, err := a.DB.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
 		return err
 	}
-	return os.Chmod(path, 0o600)
+	return privateCopy(path)
 }
 
 type querier interface {

@@ -1,6 +1,6 @@
 # Third-party software
 
-The kit is MIT licensed. The program also contains the work below, under its own licences. `go-isatty` and `go-strftime` are in the Mac version only. The release file `sbom-*.cdx.json` lists the same modules in a machine-readable form.
+The kit is MIT licensed. The program also contains the work below, under its own licences. `go-isatty` and `go-strftime` are in the Mac and Windows versions only. The release file `sbom-*.cdx.json` lists the same modules in a machine-readable form.
 
 | Name | Version | Licence |
 | --- | --- | --- |

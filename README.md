@@ -1,6 +1,6 @@
 # Research Participants
 
-An open source kit for recruiting and managing user research participants. It runs on your own Mac, computer or server, and the data stays there.
+An open source kit for recruiting and managing user research participants. It runs on your own Mac, Windows or Linux computer, or a server, and the data stays there.
 
 [Choose where to run it](#choose-where-to-run-it) · [Install it](#install-it) · [Use it](#use-it) · [User guide](docs/guide.md)
 
@@ -43,13 +43,14 @@ Every option is the same program with the same features. What changes is who can
 | Where | Good for | Who can open it | Can participants use links? |
 | --- | --- | --- | --- |
 | [**Mac app**](docs/install.md#mac) | One researcher, or trying it out | Only you, on that Mac | No |
+| [**Windows computer**](docs/install.md#windows) | One researcher, or trying it out | Only you, on that computer | No |
 | [**Linux computer**](docs/install.md#linux-computer) | One researcher | Only you, on that computer | No |
 | [**Private server**](docs/install.md#private-server), in your office or the cloud | A small team that can use SSH | People with a login on the server | No |
 | [**Server with a web address**](docs/install.md#server-with-a-web-address) | A team whose participants sign up, consent and book online | Anyone can reach the sign-in page | Yes |
 
-[Docker](docs/install.md#docker) works for any of these except the Mac app. There is no Windows version. On Windows, open a kit that runs on a server, or try Docker, which we have not tested there.
+[Docker](docs/install.md#docker) is another way to run it on Linux or a server.
 
-**Not sure? Start with the Mac app or one Linux computer.** You can [move everything to a server later](docs/install.md#move-to-another-computer).
+**Not sure? Start on your own computer.** You can [move everything to a server later](docs/install.md#move-to-another-computer).
 
 Where links do not work, you go through the screener and consent form with each person, and send messages from your own email.
 
@@ -60,6 +61,14 @@ Where links do not work, you go through the screener and consent form with each 
 1. Download the file ending in `mac.zip` from the [latest release](https://github.com/MilUX-Ltd/research-participants/releases/latest) and unzip it.
 2. Move **Research Participants** to Applications and open it.
 3. macOS will say that it cannot check the app, because Apple has not yet notarised it. Open System Settings, Privacy & Security, and choose **Open Anyway**.
+
+**On Windows** (10 or 11, from version 0.8.0):
+
+1. Download the file ending in `windows.zip` from the same page. Right-click it and choose **Extract All**.
+2. Open **Research Participants** in the new folder. The kit opens in your browser.
+3. Windows may say that it protected your PC, because the program is not signed yet. Choose **More info**, then **Run anyway**. If a computer that your organisation manages will not allow it, ask your IT team.
+
+Keep the small window open while you work. Closing it stops the kit.
 
 **On Linux**, download the `linux-amd64` file (or `linux-arm64` for an ARM processor) from the same page, then:
 

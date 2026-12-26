@@ -3,7 +3,7 @@
 One program does everything. It keeps its data in one folder.
 
 - [Choose where to run it](#choose-where-to-run-it)
-- Install: [Mac](#mac), [Linux computer](#linux-computer), [private server](#private-server), [server with a web address](#server-with-a-web-address), [Docker](#docker)
+- Install: [Mac](#mac), [Windows](#windows), [Linux computer](#linux-computer), [private server](#private-server), [server with a web address](#server-with-a-web-address), [Docker](#docker)
 - [First sign-in](#first-sign-in)
 - Look after it: [back up](#back-up), [restore](#restore), [move](#move-to-another-computer), [upgrade](#upgrade), [forgotten password](#forgotten-password)
 - Set it up further: [settings](#settings), [email](#email), [single sign-on](#single-sign-on), [Touch ID](#unlock-with-touch-id)
@@ -12,22 +12,20 @@ Once it is running, read the [user guide](https://github.com/MilUX-Ltd/research-
 
 ## Choose where to run it
 
-| | Mac app | Linux computer | Private server | Server with a web address |
-| --- | --- | --- | --- | --- |
-| **Good for** | One researcher | One researcher | A small team that can use SSH | A team, with participants online |
-| **Who can open it** | Only you, on that Mac | Only you, on that computer | People with a login on the server | Anyone can reach the sign-in page |
-| **Links for participants** | No | No | No | Yes |
-| **Always on** | While the app is open | While the program runs | Yes | Yes |
-| **You need** | macOS 13 or later | A terminal | A Linux server and SSH | A Linux server, a web address and a TLS certificate |
-| **Who looks after it** | You | You | Someone who runs Linux servers | Someone who runs public web servers |
+| | Mac app | Windows computer | Linux computer | Private server | Server with a web address |
+| --- | --- | --- | --- | --- | --- |
+| **Good for** | One researcher | One researcher | One researcher | A small team that can use SSH | A team, with participants online |
+| **Who can open it** | Only you, on that Mac | Only you, on that computer | Only you, on that computer | People with a login on the server | Anyone can reach the sign-in page |
+| **Links for participants** | No | No | No | No | Yes |
+| **Always on** | While the app is open | While its window is open | While the program runs | Yes | Yes |
+| **You need** | macOS 13 or later | Windows 10 or 11 | A terminal | A Linux server and SSH | A Linux server, a web address and a TLS certificate |
+| **Who looks after it** | You | You | You | Someone who runs Linux servers | Someone who runs public web servers |
 
-**Links for participants** are the web pages where people answer a screener, give consent, book a session or join a panel. On the first three options, only a computer that can open the kit can open them. Go through the screener and consent form with each person instead.
+**Links for participants** are the web pages where people answer a screener, give consent, book a session or join a panel. On the first four options, only a computer that can open the kit can open them. Go through the screener and consent form with each person instead.
 
 **A cloud server puts personal data with your cloud provider.** Check that you are allowed to, and choose the region it is kept in.
 
 **Nobody independent has tested the kit's security yet.** Satisfy yourself, and your security lead, before you put it on a public address. [Issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17) tracks that test. For government and MOD work, read [where to run it](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/government.md#where-to-run-it) first.
-
-There is no Windows version. On Windows, open a kit that runs on a server, or try Docker, which we have not tested there.
 
 You can start on one computer and [move to a server later](#move-to-another-computer).
 
@@ -49,6 +47,31 @@ An assistant can connect only while the app is open.
 From version 0.6.0 the app can update itself. An administrator turns this on in **Settings, Updates**. The app then asks GitHub once a day which version is newest, and says so on the front page. Nothing is installed until an administrator presses **Update**.
 
 The app must be somewhere your Mac account may change. If it is not, the page says so. The Applications folder inside your own home folder always works.
+
+## Windows
+
+For one person, on a computer with Windows 10 or 11. You need version 0.8.0 or later.
+
+1. Download `Research-Participants-…-windows.zip` from the [latest release](https://github.com/MilUX-Ltd/research-participants/releases/latest).
+2. Right-click it, choose **Extract All**, and put the folder where you want to keep the program.
+3. Open **Research Participants**. Windows may say that it protected your PC, because the program is not signed yet. Choose **More info**, then **Run anyway**.
+4. The kit opens in your browser. Go on to [first sign-in](#first-sign-in).
+
+A small window shows that the kit is running. Keep it open while you work; you can minimise it. Closing it stops the kit. If you close the browser by mistake, choose **Open in your browser** in that window.
+
+Nothing is installed, and you do not need to be an administrator. Only this computer can reach the kit.
+
+The data is in `%LOCALAPPDATA%\Research Participants`; **Show the data folder** opens it. Only your Windows account, the system and the computer's administrators can read it. Turn on BitLocker or device encryption, because the key sits beside the data. Do not move the data into OneDrive, Google Drive or a shared folder: a copy taken while the kit is running can be damaged, and the key would travel with it.
+
+An assistant can connect only while the kit is running.
+
+### If your organisation manages the computer
+
+It may stop programs that it has not approved, and there may be no **Run anyway**. Do not try to get round that. Give your IT team this page, the [published hash](#check-a-download) of the download and the [threat model](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/security/threat-model.md). The program runs from its own folder, listens only on `127.0.0.1:8321`, and makes no outside connection unless an administrator of the kit sets one up. If they still say no, ask them for a [private server](#private-server).
+
+### Commands on Windows
+
+The folder also holds `participants.exe`, for the commands in this guide. Open the folder in File Explorer, type `cmd` in the address bar and press Enter. Then type a command, such as `participants version`.
 
 ## Linux computer
 
@@ -164,7 +187,7 @@ docker compose logs kit   # shows the setup code
 
 ## First sign-in
 
-1. Open the kit's address. In the Mac app, the page is already there.
+1. Open the kit's address. In the Mac app and on Windows, the page is already there.
 2. If it asks for a **setup code**, copy it from the log. It asks only when other computers might reach the kit. The code changes each time the kit starts, so use the last one in the log.
 3. Enter your name, email address and a password of at least 12 characters. This is the first administrator account. The kit does not send anything to the address.
 4. **Copy the key file somewhere safe**, such as a password manager. The front page shows where it is. See [back up](#back-up) for why.
@@ -174,7 +197,7 @@ Next, read the [user guide](https://github.com/MilUX-Ltd/research-participants/b
 
 ## Settings
 
-All are optional environment variables. With the service, put them in `/etc/participants.env`, one on each line, and restart it. With Docker, add each with `-e`. The Mac app has no place to set them.
+All are optional environment variables. With the service, put them in `/etc/participants.env`, one on each line, and restart it. With Docker, add each with `-e`. The Mac app has no place to set them. On Windows, search the Start menu for "environment variables" and choose the one for your account, then open the kit again.
 
 | Name | Default | What it does |
 | --- | --- | --- |
@@ -201,7 +224,7 @@ PARTICIPANTS_SMTP_FROM=research@example.org
 
 ## Reminders
 
-The kit looks for sessions that need a reminder every minute while it is running, and as soon as it starts. On a Mac that means while the app is open. What it does then is set by two [controls](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/controls.md). It emails a reminder only if a mail server is set and both "Session reminders" and "Send email from this server" allow it.
+The kit looks for sessions that need a reminder every minute while it is running, and as soon as it starts. On a Mac or Windows computer that means while the kit is open. What it does then is set by two [controls](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/controls.md). It emails a reminder only if a mail server is set and both "Session reminders" and "Send email from this server" allow it.
 
 ## Single sign-on
 
@@ -240,6 +263,8 @@ A backup is safe to take while the kit is running.
 ```sh
 "/Applications/Research Participants.app/Contents/MacOS/participants" backup ~/Desktop/participants-2027-01-31.db
 ```
+
+**Windows**, from [the kit's folder](#commands-on-windows): `participants backup "%USERPROFILE%\Documents\participants-2027-01-31.db"`
 
 **Linux computer**, from the folder you unpacked: `./participants backup /safe/place/participants-2027-01-31.db`
 
@@ -289,7 +314,7 @@ With the compose file, run `docker compose stop kit` first and `docker compose s
 
 ## Move to another computer
 
-You can start on a Mac and move to a server when your team grows.
+You can start on your own computer and move to a server when your team grows.
 
 1. [Back up](#back-up) the old kit, and find its `participants.key`.
 2. Install the same version, or a newer one, on the new computer and start it once. Do not create an account.
@@ -304,6 +329,7 @@ The two do not stay in step, so use only one. Anyone with a link to the old addr
 Back up first. The database updates itself when the new version starts. An older version refuses to open a newer database.
 
 - **Mac:** let the app [update itself](#updates), or replace the app with the new one.
+- **Windows:** close the kit's window, unzip the new version and open that. You can then delete the old folder. Your data is not in it.
 - **Linux computer:** stop the kit, unpack the new version and start that.
 - **Service:** unpack the new version, then run `sudo install -m 755 participants /usr/local/bin/` and `sudo systemctl restart participants`.
 - **Docker:** run `git pull` and `docker build` again, then `docker rm -f participants` and the same `docker run` command as before. The data stays in the volume.
@@ -322,6 +348,7 @@ Another administrator can set a new one in Settings, Team.
 If you are the only administrator:
 
 - **In the Mac app**, choose "Forgotten your password?" on the sign-in page, or "Choose a New Password…" in the Research Participants menu. It asks for Touch ID or your Mac password first.
+- **On Windows**, run `participants new-password` from [the kit's folder](#commands-on-windows), then open the link it prints while the kit is running.
 - **Anywhere else**, run the line that fits where the kit runs, then open the link it prints while the kit is running:
 
 ```sh
@@ -344,3 +371,5 @@ Each release has a `SHA256SUMS` file and build provenance:
 shasum -a 256 -c SHA256SUMS --ignore-missing
 gh attestation verify FILE --repo MilUX-Ltd/research-participants
 ```
+
+On Windows, run `certutil -hashfile FILE SHA256` and compare the answer with the line in `SHA256SUMS`.

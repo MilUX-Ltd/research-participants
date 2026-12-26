@@ -1,6 +1,6 @@
 # Releasing
 
-A person starts a release: open **Actions**, **Release**, **Run workflow**, on `main`. It takes the version from the top of `CHANGELOG.md`, builds and tests everything, signs the update for Macs, and publishes.
+A person starts a release: open **Actions**, **Release**, **Run workflow**, on `main`. It takes the version from the top of `CHANGELOG.md`, builds and tests the Mac app, builds for Windows and Linux, signs the update for Macs, and publishes.
 
 A version that is already published is refused.
 
