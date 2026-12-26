@@ -24,6 +24,7 @@ Who the participants are, what they said, and the fact that they took part. For 
 | Someone signs in as a colleague through single sign-on | Signature, audience, state, nonce and PKCE checked; only accounts an administrator added; tied to one identity after first use; unchecked addresses refused | AT-32 |
 | Provider skips the second step | The kit asks for its own unless an administrator chooses to rely on the provider | AT-33 |
 | The way back in for an administrator is misused | The link is made only on the computer that holds the data, by someone who can already read the database and its key; it works once, for 15 minutes; the second step stays on unless they say it is lost; both steps are in the audit log. The Mac app checks the owner with Touch ID or the Mac password | AT-47, AT-48 |
+| Unlocking with Touch ID lets the wrong person in | Off under every preset; an administrator allows it and each person links their own account with its password; one account at a time; the link behind it works once, within a minute; the second step and idle time still apply; each unlock is in the audit log. Anyone with the Mac account can already read the database and its key | AT-50, AT-51 |
 | Forged request from another site | Origin checks on every change; unknown host names refused | AT-14 |
 | Script injection | Escaped templates; no JavaScript; strict content security policy | AT-14 |
 | Researcher reaches another team's people | Checked in one place, below both the web and the connector; "not found" for both missing and hidden | AT-04, AT-11, AT-18 |

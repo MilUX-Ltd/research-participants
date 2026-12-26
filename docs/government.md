@@ -16,6 +16,7 @@ The Government and MOD setting is the strictest. You choose it for each study, a
 - If you set up single sign-on, only administrators can still use a password, and the kit asks for its own second step unless your provider says it did.
 - Nobody is turned down for a panel automatically. An administrator decides, and the details of someone declined come up for deletion after 30 days.
 - Records come up for review after 12 months, and people are signed out after 15 idle minutes.
+- Unlocking the Mac app with Touch ID is off.
 - A second sign-in step is needed whenever other computers can reach the kit.
 
 ## How it lines up with guidance

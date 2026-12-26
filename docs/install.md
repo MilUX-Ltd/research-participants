@@ -121,6 +121,12 @@ To restore, put the backup in the data folder as `participants.db`, with the key
 
 Back up, replace the program or app, and start it. The Mac app can also [update itself](#updates). The database updates itself. An older version refuses to open a newer database.
 
+## Unlock with Touch ID
+
+In the Mac app, an administrator can turn this on in **Your account**. It asks for your kit password once. After that, the app asks for Touch ID or your Mac password when you open it, or when it has signed you out for being idle.
+
+Anyone who can unlock your Mac account can then open the kit as you. Leave it off on a Mac account that people share. It links one person at a time, and a new password set by someone else unlinks it.
+
 ## Forgotten password
 
 Another administrator can set a new one in Settings, Team.
