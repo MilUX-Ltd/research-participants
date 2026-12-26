@@ -46,8 +46,19 @@ On Windows, unzip and open `Team-Link.exe`. Windows may warn that it does not kn
 - The kit thinks everyone is on the lead's computer. Team Link makes up for that by refusing any sign-in that did not need a second step.
 - The kit counts sign-in attempts for the whole team together, 30 a minute.
 - Links for participants do not work. Go through the screener and consent form with each person.
+- The drive route slows down with distance. With 30 milliseconds there and back to each computer, a page took about a second.
 - Whoever can change files on the shared drive can stop the drive route working. They cannot read or alter what passes.
 - Keys and the list of computers are in a file in your own user settings folder, called `Team Link`. Someone with your computer account can read it.
+
+## What has been tested
+
+A trial plays the lead and a colleague on two virtual computers: joining, adding 21 people, the lead's app closing and opening again, and removing the colleague's computer. It passes:
+
+- between two Linux networks with a firewall between them, also with delays and lost packets
+- on Windows, with its firewall on: blocked at first, then working once the rule on the page is added
+- through a real network share that goes away for five seconds and comes back, on Linux and Windows
+
+**Not tested:** a company's own firewall rules or security software, a home VPN, the Windows firewall prompt, a Mac using a network drive, and real people following these steps. The Windows trial's virtual network has no Domain or Private setting, so that part of the firewall rule was widened for the test.
 
 ## Build and test
 
@@ -57,5 +68,7 @@ It uses only Go's standard library. The look comes from the kit's own style shee
 go build .
 KIT=/path/to/participants go test -count=1 .
 ```
+
+The two-computer trial is in `trial/`.
 
 Set `DRIVE` to a folder on a network share to test through it. Settings for running two copies on one computer: `TEAMLINK_DATA`, `TEAMLINK_PORT`, `TEAMLINK_PAGES_PORT`, `TEAMLINK_OFFICE_PORT` and `TEAMLINK_KIT`.
