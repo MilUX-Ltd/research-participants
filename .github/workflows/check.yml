@@ -1,8 +1,8 @@
 name: Check
+# Pull requests run this directly. On main, the Release workflow runs it first.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 concurrency:

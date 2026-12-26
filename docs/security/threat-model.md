@@ -66,7 +66,7 @@ Who the participants are, what they said, and the fact that they took part. For 
 | With `PARTICIPANTS_OIDC_TRUST_EMAIL` on, whoever controls addresses at the provider can claim an account that has not been used yet | Some providers do not say whether an address was checked. Off unless you set it |
 | Text in a language file or a translation may be wrong | The kit checks for gaps, not meaning. Have it read by someone fluent |
 | The names of your own fields and their choices are not encrypted | They describe the form, not a person. Do not put anything sensitive in them |
-| Whoever holds the update key and can publish a release can put a program on every Mac with updates on | True of any self-updating app. Keep the key as [Releasing](../releasing.md) says, or leave updates off |
+| Whoever can change `main`, or holds the update key and can publish a release, can offer a program to every Mac with updates on | True of any self-updating app. A merge that adds a version is built, signed and published without another person's approval. Limit who can change `main`, keep the key as [Releasing](../releasing.md) says, or leave updates off |
 | Someone who controls the network can hide a new version | The app cannot tell "none" from "blocked". The page shows when it could not ask |
 | On Windows, a data folder that already had other things in it keeps its own access list | The kit does not change who can open files that are not its own. The key and database are still private, but recent changes sit for a while in a file beside them, with names encrypted. Use an empty folder |
 | A drive without access lists, such as many USB sticks, cannot keep files private on Windows | The kit says so in its log, which the window does not show |

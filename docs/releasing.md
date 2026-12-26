@@ -1,8 +1,16 @@
 # Releasing
 
-A person starts a release: open **Actions**, **Release**, **Run workflow**, on `main`. It takes the version from the top of `CHANGELOG.md`, builds and tests the Mac app, builds for Windows and Linux, signs the update for Macs, and publishes.
+**Merging a new version into `main` publishes it.** Nobody presses a button. People can download it straight away, and Mac apps with updates turned on will offer it. So say so before you merge one.
 
-A version that is already published is refused.
+The version is the one at the top of `CHANGELOG.md`. After each merge, the **Release** workflow:
+
+1. runs every check: the tests, known vulnerabilities, the container, the Mac app and the Windows download
+2. looks at whether that version is already published, and stops there, without failing, if it is
+3. builds for Mac, Windows and Linux, signs the update for Macs, and publishes.
+
+If a check fails, nothing is published. A merge that does not add a version to the changelog publishes nothing.
+
+To try again after a failure, open **Actions**, **Release**, **Run workflow**, on `main`. Start a new run rather than re-running the old one.
 
 ## The key that signs updates
 
