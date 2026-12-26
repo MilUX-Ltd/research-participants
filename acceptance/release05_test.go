@@ -10,7 +10,7 @@ import (
 func TestEachStudyHasItsOwnRules(t *testing.T) {
 	s := start(t)
 	b := s.browser()
-	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password).ok()
+	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password, "again", password).ok()
 	b.get("/studies/new").ok().has("How strict should this study be?", "Government and MOD", "Standard", "Permissive")
 	b.post("/studies", "title", "Bad", "level", "anything").wants(422)
 
@@ -115,7 +115,7 @@ func TestAssistantFollowsEachStudy(t *testing.T) {
 func TestGettingStarted(t *testing.T) {
 	s := start(t)
 	b := s.browser()
-	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password).ok().
+	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password, "again", password).ok().
 		has("Get started", `href="/studies/new"`, `href="/participants/new"`, `href="/participants/import"`, "participants.key", s.dir)
 	study := b.post("/studies", "title", "First one", "level", "standard").ok().
 		has("What to do next", `/edit#purpose"`, `/edit#lawful_basis"`, `/consent"`, `/screener"`).

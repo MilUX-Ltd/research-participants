@@ -1,0 +1,12 @@
+{{define "main"}}<h1>Forgotten your password?</h1>
+<h2>If there is another administrator</h2>
+<p>Ask them to set a new one for you in Settings, Team.</p>
+<h2>If you are the only administrator</h2>
+{{if .D.MacApp}}<p>You can choose a new one on this Mac. It asks for Touch ID or your Mac password first, to check that it is you. Nothing you have recorded is lost.</p>
+<p><a class="button" href="research-participants:new-password">Choose a new password</a></p>
+<p class="soft">If you are reading this in a web browser, open the Research Participants app instead. The same choice is in its menu.</p>
+{{else}}<p>Someone with access to the computer that holds the data can make a link for you. They run this there, with the same settings as the kit:</p>
+<p><code>participants new-password</code></p>
+<p>The link works once and lasts 15 minutes. Nothing you have recorded is lost.</p>{{end}}
+<p><a href="/login">Back to sign in</a></p>
+{{end}}

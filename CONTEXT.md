@@ -3,7 +3,7 @@
 What the kit promises to stay the same between releases. A change here that breaks someone's setup needs a new major version, or a new minor version before 1.0.0.
 
 - **Settings**: the environment variables in `docs/install.md`.
-- **Commands**: `serve`, `mcp`, `backup`, `verify-audit`, `health`, `phrases`, `version`.
+- **Commands**: `serve`, `mcp`, `backup`, `verify-audit`, `new-password`, `health`, `phrases`, `version`.
 - **Files**: `participants.db` and `participants.key`. Language files in `languages/`. The database updates itself on start. Released migrations are never edited.
 - **Updates**: `internal/update` finds, checks and unpacks a new Mac app. The program then stops with code 75, and `mac/main.swift` swaps the inside of the bundle. See `docs/releasing.md` for the signing key.
 - **Controls**: the keys in `docs/controls.md`. Each says where it applies: the kit, people and panels, or a study. `App.Policy` gives the first two and `App.StudyPolicy` gives a study's. A new control starts at its government value.

@@ -8,7 +8,9 @@ This project follows [semantic versioning](https://semver.org).
 - It never contacts GitHub until an administrator turns that on, in Settings, Updates. No preset turns it on.
 - It installs only a newer version that is signed with this project's key.
 - You need to install this version by hand once more. Updates from here on can come from inside the app.
-- Linux and Docker have not changed.
+- Linux and Docker are still updated by hand.
+- **The only administrator can get back in after forgetting their password.** In the Mac app, choose "Forgotten your password?" or "Choose a New Password…" in the app's menu. It asks for Touch ID or your Mac password first. On a server, run `participants new-password` there to make a link that works once. Nothing you have recorded is lost.
+- Set-up asks for the password twice, so a slip cannot lock you out.
 
 ## 0.5.0 (25 December 2026)
 

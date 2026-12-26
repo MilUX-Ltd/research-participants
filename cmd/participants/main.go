@@ -37,6 +37,7 @@ Usage:
   participants mcp            run the MCP connector over stdin and stdout
   participants backup FILE    write a copy of the database to FILE
   participants verify-audit   check that the audit log is whole
+  participants new-password   make a link for an administrator who cannot sign in
   participants health         check that a running server answers
   participants phrases        print a blank file for adding a language
   participants version        print the version
@@ -83,7 +84,7 @@ func run(ctx context.Context, command string, args []string) error {
 	case "help", "-h", "--help":
 		fmt.Printf(usage, version)
 		return nil
-	case "mcp", "backup", "verify-audit":
+	case "mcp", "backup", "verify-audit", "new-password":
 	default:
 		fmt.Fprintf(os.Stderr, usage, version)
 		return fmt.Errorf("there is no command called %q", command)
@@ -97,6 +98,13 @@ func run(ctx context.Context, command string, args []string) error {
 	switch command {
 	case "mcp":
 		return mcpserver.Stdio(ctx, app, version, os.Getenv("PARTICIPANTS_TOKEN"))
+	case "new-password":
+		path, err := app.NewPasswordLink(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Open this to choose a new password. It works once, for 15 minutes, while the kit is running:\n\n  %s%s\n", address(env("PARTICIPANTS_ADDR", "127.0.0.1:8321")), path)
+		return nil
 	case "backup":
 		if len(args) != 1 {
 			return errors.New("say where to write the backup, for example: participants backup /backups/participants.db")
@@ -157,6 +165,11 @@ func loopback(host string) bool {
 	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
+// address is where people open the kit.
+func address(listening string) string {
+	return strings.TrimSuffix(env("PARTICIPANTS_URL", "http://"+listening), "/")
+}
+
 func serve(ctx context.Context) error {
 	addr := env("PARTICIPANTS_ADDR", "127.0.0.1:8321")
 	listen, err := net.Listen("tcp", addr)
@@ -170,7 +183,7 @@ func serve(ctx context.Context) error {
 	}
 	defer app.DB.Close()
 
-	app.URL = strings.TrimSuffix(env("PARTICIPANTS_URL", "http://"+listen.Addr().String()), "/")
+	app.URL = address(listen.Addr().String())
 	u, err := url.Parse(app.URL)
 	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" || u.Path != "" {
 		return errors.New("PARTICIPANTS_URL must look like https://research.example.org, with no path")
@@ -210,7 +223,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 
-	s := &web.Server{App: app, Version: version, TrustProxy: os.Getenv("PARTICIPANTS_TRUST_PROXY") == "1",
+	s := &web.Server{App: app, Version: version, TrustProxy: os.Getenv("PARTICIPANTS_TRUST_PROXY") == "1", MacApp: os.Getenv("PARTICIPANTS_APP_PATH") != "",
 		MCP: mcpserver.HTTP(app, version, web.Local)}
 	needs, err := app.NeedsSetup(ctx)
 	if err != nil {

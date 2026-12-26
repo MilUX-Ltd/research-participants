@@ -67,3 +67,7 @@ The releases are public already, so nothing else needs hosting. A project key si
 The app swaps the inside of its own bundle and leaves the bundle in place. Someone who owns the app can then update it without being the Mac's administrator. Sparkle does this job for many apps, but it is a large dependency for one button.
 
 Contacting GitHub is off until someone chooses it, whatever the preset, because some sites must not make that call.
+
+## 16. The computer that holds the data is the way back in
+
+A kit with one administrator had no answer to a forgotten password. Someone who can run a command against the data folder already has the database and its key, so a link made there gives away nothing new. Emailing a link would need a mail server, and would make a mailbox the key to the kit. The Mac app makes the same link, after Touch ID or the Mac password, because a Mac may be left open on a desk.

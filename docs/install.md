@@ -123,7 +123,20 @@ Back up, replace the program or app, and start it. The Mac app can also [update 
 
 ## Forgotten password
 
-Another administrator can set a new one in Settings, Team. Keep two administrators, because there is no other way back in.
+Another administrator can set a new one in Settings, Team.
+
+If you are the only administrator:
+
+- **In the Mac app**, choose "Forgotten your password?" on the sign-in page, or "Choose a New Password…" in the Research Participants menu. It asks for Touch ID or your Mac password first.
+- **On a server**, run this where the kit runs, with the same settings, then open the link it prints while the kit is running:
+
+```sh
+participants new-password
+```
+
+The link works once and lasts 15 minutes. Anyone who has it can choose an administrator's password, so do not send it by email or chat. A new password signs that person out everywhere and disconnects their assistants. If they have also lost their authenticator app, the same page can turn the second step off for them. Both the link and the change are in the audit log.
+
+Only someone who can already read the data folder and the key file can do this. Keep both to people you trust.
 
 ## Check a download
 

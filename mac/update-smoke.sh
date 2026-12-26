@@ -38,7 +38,7 @@ spctl --status || true
 # Opened the way a person opens it, so that macOS makes its usual checks.
 open -n --env PARTICIPANTS_DATA="$work/data" --env PARTICIPANTS_ADDR=127.0.0.1:$port "$app"
 wait_for answers
-send "$url/setup" --data-urlencode "name=Ada" -d "email=ada@example.org" --data-urlencode "password=correct horse battery staple"
+send "$url/setup" --data-urlencode "name=Ada" -d "email=ada@example.org" --data-urlencode "password=correct horse battery staple" --data-urlencode "again=correct horse battery staple"
 send "$url/policy/controls" -d update_checks=on
 send "$url/updates/look" -d now=1
 send "$url/updates" && grep -q "Update to 0.0.2" "$work/page"
@@ -48,6 +48,9 @@ wait_for updated
 signed_in() { send "$url/settings" 2>/dev/null && send "$url/updates" && grep -q "You have version 0.0.2" "$work/page"; }
 wait_for signed_in
 codesign --verify --deep --strict "$app"
+# The way back in, made by the bundled program as the app's menu makes it.
+link="$(PARTICIPANTS_DATA="$work/data" PARTICIPANTS_ADDR=127.0.0.1:$port "$app/Contents/MacOS/participants" new-password | grep -o 'http://.*')"
+send "$link" && grep -q "ada@example.org" "$work/page"
 if xattr -r "$app" | grep -q com.apple.quarantine; then echo "the new app is quarantined"; exit 1; fi
 one_left() { [ "$(pgrep -f "$work/Applications.*MacOS/ResearchParticipants" | wc -l | tr -d ' ')" = 1 ]; }
 wait_for one_left

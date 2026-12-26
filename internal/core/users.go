@@ -256,7 +256,7 @@ func (a *App) UpdateUser(ctx context.Context, who Actor, id int64, action, value
 	})
 }
 
-var errBadSignIn = UserErr("That email address and password do not match, or the account is locked. Wait 15 minutes after ten failed attempts.")
+var errBadSignIn = UserErr("That email address and password do not match. After ten wrong tries, nobody can sign in to that account for 15 minutes, even with the right password.")
 
 // dummyHash makes an unknown address take as long to refuse as a known one.
 var dummyHash = HashPassword("no such user")
