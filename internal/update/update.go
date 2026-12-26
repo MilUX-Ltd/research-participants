@@ -33,7 +33,7 @@ import (
 // These are variables so that tests can build a program that trusts another key
 // and looks somewhere else. Nothing changes them while the program runs.
 var (
-	publicKey = ""
+	publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK5lO+4ayu4MOWV4DoLaBqpk7ReWgVTDgvSStxKW1mXs research-participants updates"
 	releases  = "https://github.com/MilUX-Ltd/research-participants/releases"
 )
 
