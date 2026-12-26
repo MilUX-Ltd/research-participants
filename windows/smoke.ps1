@@ -78,6 +78,7 @@ try { Wait-Until 'someone who is not an administrator can run it' { Answers 1832
 if ((Get-Content "$place\out\groups.txt" -Raw) -match 'S-1-5-32-544') { throw 'that account is an administrator, so this proves nothing' }
 if ((Get-Content "$place\out\serve.txt" -Raw) -notmatch 'kit-other.*AppData.Local') { throw 'their data is not in their own profile' }
 
-Get-Process participants -ErrorAction SilentlyContinue | Where-Object Path -eq $command | Stop-Process
+# Stop-Process cannot end another account's program.
+Get-Process participants -ErrorAction SilentlyContinue | Where-Object Path -eq $command | ForEach-Object { taskkill /f /pid $_.Id | Out-Null }
 Remove-LocalUser kit-other
 Write-Host 'all checks passed'

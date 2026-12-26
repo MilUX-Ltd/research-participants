@@ -70,7 +70,7 @@ func inWindow() bool {
 	}
 	show(kit.url)
 
-	text := "It is open in your web browser, at " + kit.url + "\n\nKeep this window open while you work. You can minimise it. Closing it stops the kit, and your work is already saved."
+	text := "It is open in your web browser, at " + kit.url + "\n\nKeep this window open while you work. You can minimise it. Closing it stops the kit. Nothing you have saved is lost."
 	if kit.code != "" {
 		text += "\n\nSetup code: " + kit.code
 	}
