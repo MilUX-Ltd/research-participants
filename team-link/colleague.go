@@ -66,6 +66,9 @@ func (st *Store) useCode(c Code, folder string) error {
 			rt, err = newDriveRoute(folder, c.ID, keys)
 		}
 	}
+	if errors.Is(err, errRefused) {
+		return errors.New("There is no place for this computer in that folder. The code may have been used or be more than an hour old, or this may not be the lead's folder.")
+	}
 	if err != nil {
 		return err
 	}
@@ -89,12 +92,12 @@ func (s State) check() string {
 }
 
 // pages shows the lead's kit on this computer only.
-func pages(host string, route func() http.RoundTripper) http.Handler {
+func pages(host string, route func() (http.RoundTripper, error)) http.Handler {
 	p := &httputil.ReverseProxy{
 		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-			rt := route()
-			if rt == nil {
-				return nil, errors.New("not connected")
+			rt, err := route()
+			if err != nil {
+				return nil, err
 			}
 			return rt.RoundTrip(r)
 		}),

@@ -337,25 +337,24 @@ func (u *UI) forget() {
 	u.mu.Unlock()
 }
 
-func (u *UI) route() http.RoundTripper {
+func (u *UI) route() (http.RoundTripper, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.rt == nil {
 		rt, err := u.st.route()
 		if err != nil {
-			log.Print(err)
-			return nil
+			return nil, err
 		}
 		u.rt = rt
 	}
-	return u.rt
+	return u.rt, nil
 }
 
 // standing asks the lead's app whether this computer has been let in.
 func (u *UI) standing() (let, reached bool) {
-	rt := u.route()
-	if rt == nil {
-		return false, false
+	rt, err := u.route()
+	if err != nil {
+		return false, errors.Is(err, errRefused)
 	}
 	a, err := ask(rt, joinAsk{})
 	return a.Let, err == nil || errors.Is(err, errRefused)

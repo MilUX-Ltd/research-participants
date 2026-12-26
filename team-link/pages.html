@@ -40,7 +40,7 @@
 <details{{if eq $r "office"}} open{{end}}><summary>Office network: check the firewall</summary>
 <p>On a work computer this usually needs your IT team. If Windows asks about its firewall and you are not an administrator, Windows blocks Team Link whichever button you press. So ask first.</p>
 <p>Ask them to let <strong>Team Link</strong> accept connections on <strong>TCP port {{.Port}}</strong>, on the company network only{{if .Address}}, at {{.Address}}{{end}}.</p>
-{{if .Rule}}<p>They can use this:</p><p class="link mono">{{.Rule}}</p>{{end}}
+{{if .Rule}}<p>They can use this:</p><p class="link mono">{{.Rule}}</p><p>It works only while Windows calls your network Domain or Private. You can check in Settings, Network and internet. Tell your IT team if it says Public.</p>{{end}}
 <label class="tick"><input type="checkbox" name="allowed">This computer may accept connections</label></details>
 <details{{if eq $r "drive"}} open{{end}}><summary>Shared drive: choose the folder</summary>
 <div class="field"><label for="folder">Folder on the shared drive</label><span class="help" id="folder-help">Everyone who joins must be able to add files there. Team Link makes its own folder inside it, and everything it writes is locked.</span><input id="folder" name="folder" value="{{.Folder}}" aria-describedby="folder-help"></div></details>

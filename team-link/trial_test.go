@@ -16,6 +16,7 @@ import (
 // TRIAL set to lead or colleague. HANDOFF is a folder both can reach: it stands
 // in for the chat and phone calls between two people, and carries nothing else.
 // ROUTE is office or drive, and SHARE is the drive's folder as this computer sees it.
+// OUTAGE=1 says that the drive will go away for a while, once asked.
 // BLOCKED=1 says that a firewall should stop the colleague.
 func TestTrial(t *testing.T) {
 	who := os.Getenv("TRIAL")
@@ -87,6 +88,13 @@ func trialLead(t *testing.T, h handoff, route, share string) {
 	if n := strings.Count(k.admin.get("/participants/export.csv").body, "@example.org"); n != 20 {
 		t.Errorf("%d people reached the kit, want 20", n)
 	}
+	want := 21
+	if os.Getenv("OUTAGE") != "" {
+		want++
+		h.say("cut the drive", "")
+		h.hear("drive is back")
+		h.hear("working again")
+	}
 	lead.kill()
 	h.say("closed", "")
 	h.hear("noticed")
@@ -97,8 +105,8 @@ func trialLead(t *testing.T, h handoff, route, share string) {
 	lead.must(lead.post("/lead/remove", "id", id), 200, "")
 	h.say("removed", "")
 	h.hear("shut out")
-	if n := strings.Count(k.admin.get("/participants/export.csv").body, "@example.org"); n != 21 {
-		t.Errorf("%d people in the kit at the end, want 21", n)
+	if n := strings.Count(k.admin.get("/participants/export.csv").body, "@example.org"); n != want {
+		t.Errorf("%d people in the kit at the end, want %d", n, want)
 	}
 }
 
@@ -139,6 +147,20 @@ func trialColleague(t *testing.T, h handoff, share string) {
 	t.Logf("20 people added, %v each (two pages)", (time.Since(began) / 20).Round(time.Millisecond))
 	h.say("added", "")
 
+	if os.Getenv("OUTAGE") != "" {
+		h.hear("drive is back")
+		began = time.Now()
+		for b.get("/participants").status != 200 {
+			if time.Since(began) > 90*time.Second {
+				t.Fatal("did not recover after the drive came back")
+			}
+			time.Sleep(time.Second)
+		}
+		t.Logf("working %v after the drive came back", time.Since(began).Round(time.Second))
+		b.must(add(50), 200, "Zebedee")
+		h.say("working again", "")
+	}
+
 	h.hear("closed")
 	began = time.Now()
 	b.must(b.get("/participants"), 502, "not answering")
@@ -150,8 +172,8 @@ func trialColleague(t *testing.T, h handoff, share string) {
 	h.hear("removed")
 	began = time.Now()
 	last := b.get("/participants")
-	if last.status == 200 || strings.Contains(last.body, "Zebedee") {
-		t.Errorf("still in after being removed: %d", last.status)
+	if last.status != 403 || strings.Contains(last.body, "Zebedee") {
+		t.Errorf("after being removed: %d, want 403", last.status)
 	}
 	t.Logf("removed, and shown %q after %v", regexp.MustCompile(`<h1>(.*?)</h1>`).FindString(last.body), time.Since(began).Round(time.Millisecond))
 	h.say("shut out", "")

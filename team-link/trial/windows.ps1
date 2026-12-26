@@ -32,12 +32,24 @@ function Trial([string]$Name, [string]$Route, [hashtable]$More = @{}, [string]$R
       $r = Get-Content "$using:h\rule" -Raw
       "IT was asked for: $r"
       Invoke-Expression $r | Select-Object DisplayName, Enabled, Profile, Direction, Action | Format-List | Out-String
+      # Windows gives this virtual network no category, so the rule's
+      # "Domain, Private" cannot match it. The rest of the rule is as asked for.
+      Set-NetFirewallRule -DisplayName 'Team Link' -Profile Any
       Set-Content "$using:h\rule added" ''
+    }
+  }
+  if ($More.OUTAGE) {
+    $cut = Start-Job {
+      while (-not (Test-Path "$using:h\cut the drive")) { Start-Sleep -Milliseconds 200 }
+      Stop-Service LanmanServer -Force; Start-Sleep 5; Start-Service LanmanServer
+      Set-Content "$using:h\drive is back" ''
+      'the file server was stopped for 5 seconds'
     }
   }
   & "$Bin\trial.exe" '-test.v' '-test.run' TestTrial | Out-Host
   if ($LASTEXITCODE) { $script:failed = $true }
   if ($More.ASK_IT) { Receive-Job $it -Wait | Out-Host }
+  if ($More.OUTAGE) { Receive-Job $cut -Wait | Out-Host }
   $out = Receive-Job $job -Wait; $out | Out-Host
   if ($out[-1] -ne 'exit 0') { $script:failed = $true }
   foreach ($k in $all.Keys) { Remove-Item "env:$k" }
@@ -54,6 +66,6 @@ New-Item -ItemType Directory C:\research | Out-Null
 icacls C:\research /grant 'Everyone:(OI)(CI)M' | Out-Null
 New-SmbShare -Name research -Path C:\research -ChangeAccess Everyone | Out-Null
 New-NetFirewallRule -DisplayName 'Trial file server' -Direction Inbound -Protocol TCP -LocalPort 445 -Action Allow | Out-Null
-Trial 'Network drive, with no firewall rule for Team Link' 'drive'
+Trial 'Network drive, with no firewall rule for Team Link, and the drive going away' 'drive' @{ OUTAGE = '1' }
 
 if ($script:failed) { exit 1 }

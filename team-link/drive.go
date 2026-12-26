@@ -26,6 +26,7 @@ import (
 // shared drive, named by its random ID:
 //
 //	hello           written by the lead: which run of the app is answering
+//	beat            changed by the lead every two seconds
 //	bell            written by the colleague: the IDs of the newest requests
 //	<id>.ask        one request, sealed
 //	<id>.answer     its answer, sealed
@@ -37,7 +38,9 @@ const (
 	driveFolder = "Team Link"
 	bellSize    = 32
 	drivePoll   = 100 * time.Millisecond
-	driveWait   = 30 * time.Second
+	driveWait   = 45 * time.Second // for an answer
+	beatEvery   = 2 * time.Second
+	beatWait    = 10 * time.Second // without a beat, before the lead's app is taken to be closed
 )
 
 var errNoAnswer = errors.New("no answer")
@@ -159,43 +162,58 @@ type answer struct {
 	HTTP  []byte
 }
 
-// shareDrive answers the requests that colleagues leave on the drive.
+// shareDrive answers the requests that colleagues leave on the drive. If the
+// drive goes away, it carries on when the drive comes back.
 func shareDrive(st *Store, kit http.Handler, folder string) (stop func(), err error) {
 	root, err := openDrive(folder, true)
 	if err != nil {
 		return nil, err
 	}
+	root.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		working := map[string]context.CancelFunc{}
 		for {
 			s, want := st.get(), map[string]bool{}
-			add := func(id string, serve func(context.Context)) {
-				want[id] = true
-				if working[id] == nil {
-					c, end := context.WithCancel(ctx)
-					working[id] = end
-					wg.Go(func() { serve(c) })
+			add := func(name, id string, keys func() (pair, error), h http.Handler) {
+				want[name] = true
+				if working[name] != nil {
+					return
 				}
+				c, end := context.WithCancel(ctx)
+				working[name] = end
+				wg.Go(func() {
+					k, err := keys()
+					for err == nil && c.Err() == nil {
+						if e := serveFolder(c, folder, id, k, h); e != nil && c.Err() == nil {
+							log.Printf("the shared drive: %v", e)
+						}
+						select {
+						case <-c.Done():
+						case <-time.After(time.Second):
+						}
+					}
+				})
 			}
 			for _, v := range s.Invites {
 				if time.Now().Before(v.Expires) {
-					add("join "+v.ID, func(c context.Context) { answerJoin(c, st, root, v) })
+					add("join "+v.ID, v.ID, func() (pair, error) { return newPair(v.Secret, "join/"+v.ID) },
+						door(st, http.NotFoundHandler(), func() (Computer, bool) { return Computer{}, false }, ""))
 				}
 			}
 			for _, x := range s.Computers {
-				if x.Drive == nil {
-					continue
+				find := func() (Computer, bool) {
+					return st.get().computer(func(c Computer) bool { return c.ID == x.ID })
 				}
-				if _, ok := s.computer(func(c Computer) bool { return c.ID == x.ID }); ok {
-					add(x.ID, func(c context.Context) { answerComputer(c, st, kit, root, x) })
+				if _, ok := find(); ok && x.Drive != nil {
+					add(x.ID, x.ID, func() (pair, error) { return sharedPair(s.Me.Drive, x.Drive, x.ID) }, door(st, kit, find, ""))
 				}
 			}
-			for id, end := range working {
-				if !want[id] {
+			for name, end := range working {
+				if !want[name] {
 					end()
-					delete(working, id)
+					delete(working, name)
 				}
 			}
 			select {
@@ -205,41 +223,21 @@ func shareDrive(st *Store, kit http.Handler, folder string) (stop func(), err er
 			}
 		}
 	})
-	return func() { cancel(); wg.Wait(); root.Close() }, nil
+	return func() { cancel(); wg.Wait() }, nil
 }
 
-// answerJoin makes the folder for an invited computer and waits for it.
-func answerJoin(ctx context.Context, st *Store, root *os.Root, v Invite) {
-	keys, err := newPair(v.Secret, "join/"+v.ID)
+func serveFolder(ctx context.Context, folder, id string, keys pair, h http.Handler) error {
+	root, err := openDrive(folder, true)
 	if err != nil {
-		return
+		return err
 	}
-	dir, err := ownFolder(root, v.ID)
+	defer root.Close()
+	dir, err := ownFolder(root, id)
 	if err != nil {
-		log.Printf("drive: %v", err)
-		return
-	}
-	defer dir.Close()
-	watch(ctx, dir, keys, func(r *http.Request) *http.Response {
-		return record(door(st, http.NotFoundHandler(), func() (Computer, bool) { return Computer{}, false }, ""), r)
-	})
-}
-
-func answerComputer(ctx context.Context, st *Store, kit http.Handler, root *os.Root, x Computer) {
-	keys, err := sharedPair(st.get().Me.Drive, x.Drive, x.ID)
-	if err != nil {
-		return
-	}
-	dir, err := ownFolder(root, x.ID)
-	if err != nil {
-		log.Printf("drive: %v", err)
-		return
+		return err
 	}
 	defer dir.Close()
-	h := door(st, kit, func() (Computer, bool) {
-		return st.get().computer(func(c Computer) bool { return c.ID == x.ID })
-	}, "")
-	watch(ctx, dir, keys, func(r *http.Request) *http.Response { return record(h, r) })
+	return watch(ctx, dir, keys, func(r *http.Request) *http.Response { return record(h, r) })
 }
 
 func ownFolder(root *os.Root, id string) (*os.Root, error) {
@@ -250,38 +248,64 @@ func ownFolder(root *os.Root, id string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The bell must exist before anyone looks for it.
-	if f, err := dir.OpenFile("bell", os.O_CREATE|os.O_RDWR, 0o660); err != nil {
-		dir.Close()
-		return nil, err
-	} else {
+	// These must exist before anyone looks for them.
+	for _, name := range []string{"bell", "beat"} {
+		f, err := dir.OpenFile(name, os.O_CREATE|os.O_RDWR, 0o660)
+		if err != nil {
+			dir.Close()
+			return nil, err
+		}
 		f.Close()
 	}
 	return dir, nil
 }
 
+// beat shows colleagues that the lead's app is still there.
+func beat(ctx context.Context, dir *os.Root) error {
+	for {
+		f, err := dir.OpenFile("beat", os.O_WRONLY, 0)
+		if err == nil {
+			_, err = f.WriteAt([]byte(newID()), 0)
+			err = errors.Join(err, f.Close())
+		}
+		if err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(beatEvery):
+		}
+	}
+}
+
 // watch answers each request once. A request made for an earlier run of the app
 // is never carried out, so an old file cannot be used again.
-func watch(ctx context.Context, dir *os.Root, keys pair, do func(*http.Request) *http.Response) {
+func watch(ctx context.Context, dir *os.Root, keys pair, do func(*http.Request) *http.Response) error {
 	run := newID()
 	if err := place(dir, "hello", seal(keys.answer, "hello", []byte(run))); err != nil {
-		log.Printf("drive: %v", err)
-		return
+		return err
 	}
 	bell, err := dir.Open("bell")
 	if err != nil {
-		log.Printf("drive: %v", err)
-		return
+		return err
 	}
 	defer bell.Close()
+	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	defer cancel()
+	lost := make(chan error, 1)
+	wg.Go(func() { lost <- beat(ctx, dir) })
 	seen, tries := map[string]bool{}, map[string]int{}
 	busy := time.Now()
 	slots := make(chan struct{}, 8)
 	for {
 		b := make([]byte, bellSize*32)
-		n, _ := bell.ReadAt(b, 0)
+		n, err := bell.ReadAt(b, 0)
+		if err != nil && err != io.EOF {
+			return err
+		}
 		for i := 0; i+32 <= n; i += 32 {
 			id := string(b[i : i+32])
 			if seen[id] || !isID(id) {
@@ -328,8 +352,8 @@ func watch(ctx context.Context, dir *os.Root, keys pair, do func(*http.Request) 
 			wait = 500 * time.Millisecond
 		}
 		select {
-		case <-ctx.Done():
-			return
+		case err := <-lost:
+			return err
 		case <-time.After(wait):
 		}
 	}
@@ -359,55 +383,91 @@ func record(h http.Handler, r *http.Request) *http.Response {
 
 // driveRoute sends requests through a colleague's own folder on the drive.
 type driveRoute struct {
-	mu   sync.Mutex
-	dir  *os.Root
-	keys pair
-	run  string
-	ids  []string
+	folder, id string
+	keys       pair
+
+	mu  sync.Mutex
+	dir *os.Root // nil until it is needed, and again after the drive goes away
+	run string
+	ids []string
 }
 
 func newDriveRoute(folder, id string, keys pair) (*driveRoute, error) {
+	d := &driveRoute{folder: folder, id: id, keys: keys}
 	root, err := openDrive(folder, false)
 	if err != nil {
 		return nil, fmt.Errorf("there is no “%s” folder in %s", driveFolder, folder)
 	}
-	defer root.Close()
-	dir, err := root.OpenRoot(id)
-	if err != nil {
-		return nil, errors.New("the lead's Team Link has not made a folder for this computer yet")
+	root.Close()
+	_, err = d.open()
+	return d, err
+}
+
+// open finds this computer's folder. If the shared folder is there but this
+// computer's own is not, the lead has removed it.
+func (d *driveRoute) open() (*os.Root, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.dir != nil {
+		return d.dir, nil
 	}
-	return &driveRoute{dir: dir, keys: keys}, nil
+	root, err := openDrive(d.folder, false)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	dir, err := root.OpenRoot(d.id)
+	if err != nil {
+		return nil, errRefused
+	}
+	d.dir = dir
+	return dir, nil
+}
+
+func (d *driveRoute) lost(dir *os.Root) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.dir == dir {
+		d.dir, d.run = nil, ""
+		dir.Close()
+	}
 }
 
 // hello finds out which run of the lead's app is answering. Just after joining,
 // the lead's app is still changing keys, and Windows may show the old file for
 // about ten seconds.
-func (d *driveRoute) hello() error {
-	var b []byte
+func (d *driveRoute) hello(dir *os.Root) (string, error) {
+	d.mu.Lock()
+	run := d.run
+	d.mu.Unlock()
+	if run != "" {
+		return run, nil
+	}
 	for end := time.Now().Add(12 * time.Second); ; time.Sleep(200 * time.Millisecond) {
-		var err error
-		if b, err = readAll(d.dir, "hello"); err == nil {
+		b, err := readAll(dir, "hello")
+		if err == nil {
 			if b, err = unseal(d.keys.answer, "hello", b); err == nil {
-				break
+				d.mu.Lock()
+				d.run = string(b)
+				d.mu.Unlock()
+				return string(b), nil
 			}
+		} else if !errors.Is(err, os.ErrNotExist) || time.Now().After(end) {
+			return "", err
 		}
 		if time.Now().After(end) {
-			return errNoAnswer
+			return "", errNoAnswer
 		}
 	}
-	d.mu.Lock()
-	d.run = string(b)
-	d.mu.Unlock()
-	return nil
 }
 
-func (d *driveRoute) ring(id string) error {
+func (d *driveRoute) ring(dir *os.Root, id string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.ids = append(d.ids, id); len(d.ids) > bellSize {
 		d.ids = d.ids[1:]
 	}
-	f, err := d.dir.OpenFile("bell", os.O_WRONLY, 0)
+	f, err := dir.OpenFile("bell", os.O_WRONLY, 0)
 	if err != nil {
 		return err
 	}
@@ -423,59 +483,82 @@ func (d *driveRoute) RoundTrip(r *http.Request) (*http.Response, error) {
 	if len(raw) > maxBody {
 		return nil, errors.New("that file is too large for Team Link")
 	}
+	last := errNoAnswer
 	for range 3 {
-		d.mu.Lock()
-		run := d.run
-		d.mu.Unlock()
-		if run == "" {
-			if err := d.hello(); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		a, err := d.once(r.Context(), envelope{Run: run, HTTP: raw})
+		dir, err := d.open()
 		if err != nil {
 			return nil, err
 		}
-		if !a.Stale {
+		run, err := d.hello(dir)
+		var a answer
+		sent := false
+		if err == nil {
+			a, sent, err = d.once(r.Context(), dir, envelope{Run: run, HTTP: raw})
+		}
+		if err == nil && !a.Stale {
 			return http.ReadResponse(bufio.NewReader(bytes.NewReader(a.HTTP)), r)
 		}
-		// The lead's app has started again since. It did nothing with this, so ask again.
-		d.mu.Lock()
-		d.run = ""
-		d.mu.Unlock()
+		if err == nil {
+			// The lead's app has started again since. It did nothing with this, so ask again.
+			d.mu.Lock()
+			d.run = ""
+			d.mu.Unlock()
+			continue
+		}
+		if r.Context().Err() != nil {
+			return nil, err // the person moved on, and nothing is wrong
+		}
+		// The drive may have come back, or this computer may have been removed: look again.
+		d.lost(dir)
+		if last = err; sent {
+			if _, e := d.open(); errors.Is(e, errRefused) {
+				return nil, e
+			}
+			return nil, err
+		}
 	}
-	return nil, errNoAnswer
+	return nil, last
 }
 
-func (d *driveRoute) once(ctx context.Context, e envelope) (answer, error) {
-	var a answer
+// once leaves one request and waits for its answer. sent says whether the
+// lead's app may have seen it, so that nothing is ever done twice.
+func (d *driveRoute) once(ctx context.Context, dir *os.Root, e envelope) (a answer, sent bool, err error) {
 	id := newID()
-	f, err := d.dir.OpenFile(id+".answer", os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o660)
+	f, err := dir.OpenFile(id+".answer", os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o660)
 	if err != nil {
-		return a, err
+		return a, false, err
 	}
-	defer func() { f.Close(); d.dir.Remove(id + ".answer"); d.dir.Remove(id + ".ask") }()
+	defer func() { f.Close(); dir.Remove(id + ".answer"); dir.Remove(id + ".ask") }()
+	pulse, err := dir.Open("beat")
+	if err != nil {
+		return a, false, err
+	}
+	defer pulse.Close()
 	plain, _ := json.Marshal(e)
-	if err := place(d.dir, id+".ask", seal(d.keys.ask, id, plain)); err != nil {
-		return a, err
+	if err := place(dir, id+".ask", seal(d.keys.ask, id, plain)); err != nil {
+		return a, false, err
 	}
-	if err := d.ring(id); err != nil {
-		return a, err
+	if err := d.ring(dir, id); err != nil {
+		return a, true, err
 	}
 	end := time.Now().Add(driveWait)
-	for time.Now().Before(end) {
+	alive, was := time.Now(), ""
+	for time.Now().Before(end) && time.Since(alive) < beatWait {
 		if b, err := readFrom(f); err == nil && len(b) > 0 {
 			// Half a file does not open, so this waits for the whole answer.
 			if plain, err := unseal(d.keys.answer, id, b); err == nil {
-				return a, json.Unmarshal(plain, &a)
+				return a, true, json.Unmarshal(plain, &a)
 			}
+		}
+		b := make([]byte, 32)
+		if n, _ := pulse.ReadAt(b, 0); n > 0 && string(b[:n]) != was {
+			alive, was = time.Now(), string(b[:n])
 		}
 		select {
 		case <-ctx.Done():
-			return a, ctx.Err()
+			return a, true, ctx.Err()
 		case <-time.After(drivePoll / 2):
 		}
 	}
-	return a, errNoAnswer
+	return a, true, errNoAnswer
 }

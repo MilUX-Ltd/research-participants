@@ -5,7 +5,7 @@
 # that holds `kit`, `team-link` and `trial`.
 set -euo pipefail
 bin=$1; work=$(mktemp -d); chmod 755 "$work"
-in_() { local n=$1; shift; ip netns exec "$n" "$@"; }
+in_() { local n=$1; shift; nsenter --net=/run/netns/"$n" "$@"; } # the network only, so that mounts stay
 
 ip netns add router
 in_ router sysctl -qw net.ipv4.ip_forward=1
@@ -58,14 +58,20 @@ run() { # name, route, then settings
   local share_l= share_c=
   if [ "$route" = drive ]; then share_l=/mnt/lead share_c=/mnt/colleague; fi
   local all=(KIT="$bin/kit" TEAMLINK="$bin/team-link" HANDOFF="$h" ROUTE="$route" OFFICE_PORT=8322 "$@")
-  in_ router tcpdump -i any -w "$h/packets" -U 2>/dev/null & local dump=$!
+  in_ router tcpdump -Z root -i any -w "$h/packets" -U 2> "$h/dump.log" & local dump=$!
   sleep 1
   in_ lead unshare -u sh -c 'hostname lead-pc; exec "$@"' - env "${all[@]}" TRIAL=lead SHARE=$share_l "$bin/trial" -test.v -test.run TestTrial > "$h/lead.log" 2>&1 & local a=$!
   in_ colleague unshare -u sh -c 'hostname colleague-pc; exec "$@"' - env "${all[@]}" TRIAL=colleague SHARE=$share_c "$bin/trial" -test.v -test.run TestTrial > "$h/colleague.log" 2>&1 & local b=$!
+  if [[ " $* " == *" OUTAGE=1 "* ]]; then
+    until [ -e "$h/cut the drive" ] || ! kill -0 $a 2>/dev/null; do sleep 0.2; done
+    in_ router iptables -I FORWARD -d 10.77.3.2 -j DROP; sleep 5; in_ router iptables -D FORWARD -d 10.77.3.2 -j DROP
+    touch "$h/drive is back"
+  fi
   wait $a || failed=1; wait $b || failed=1
   sleep 1; kill $dump; wait $dump 2>/dev/null || true
   cat "$h/lead.log" "$h/colleague.log"
-  echo "packets seen by the router: $(tcpdump -r "$h/packets" 2>/dev/null | wc -l)"
+  local seen; seen=$(tcpdump -r "$h/packets" 2>/dev/null | wc -l); echo "packets seen by the router: $seen"
+  if [ "$seen" = 0 ]; then cat "$h/dump.log"; failed=1; fi
   if grep -aqE 'Zebedee|z[0-9]+@example|TL1-' "$h/packets"; then echo "FAIL: names can be read on the network"; failed=1; else echo "no names can be read on the network"; fi
 }
 
@@ -82,7 +88,7 @@ for n in lead colleague; do
   in_ $n mount -t cifs //10.77.3.2/research /mnt/$n -o username=research,password=trial-pass,vers=3.1.1,nosharesock
 done
 firewall shut
-run "Network drive, with the lead and colleague unable to reach each other" drive
+run "Network drive, with the lead and colleague unable to reach each other, and the drive going away" drive OUTAGE=1
 slow delay 15ms
 run "Network drive, on a slower connection" drive
 ls -laR "$work/share"

@@ -401,6 +401,8 @@ func TestShutOut(t *testing.T) {
 		go func() { c2 <- b.get("/participants") }()
 		if x := <-c2; x.status == 200 {
 			t.Error("a removed computer still sees the kit")
+		} else if x.status != 403 {
+			t.Errorf("a removed computer was told %d", x.status)
 		}
 	})
 }
@@ -464,16 +466,18 @@ func TestDriveTampering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.hello(); err != nil {
+	dir, _ := d.open()
+	run, err := d.hello(dir)
+	if err != nil {
 		t.Fatal(err)
 	}
 	sealed := func(about string) []byte {
-		return seal(keys.ask, about, []byte(`{"Run":"`+d.run+`","HTTP":"`+"R0VUIC8gSFRUUC8xLjENCkhvc3Q6IHgNCg0K"+`"}`))
+		return seal(keys.ask, about, []byte(`{"Run":"`+run+`","HTTP":"`+"R0VUIC8gSFRUUC8xLjENCkhvc3Q6IHgNCg0K"+`"}`))
 	}
 	put := func(name string, b []byte) {
 		os.WriteFile(filepath.Join(folder, driveFolder, id, name+".answer"), nil, 0o600)
 		os.WriteFile(filepath.Join(folder, driveFolder, id, name+".ask"), b, 0o600)
-		d.ring(name)
+		d.ring(dir, name)
 		time.Sleep(400 * time.Millisecond)
 	}
 	count := func(want int, what string) {
