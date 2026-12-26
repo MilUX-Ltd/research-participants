@@ -9,7 +9,14 @@ $script:failed = $false
 
 Set-NetFirewallProfile -All -Enabled True -DefaultInboundAction Block -NotifyOnListen False
 Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction | Out-String | Write-Host
-$ip = (Get-NetIPAddress -InterfaceAlias 'vEthernet (nat)' -AddressFamily IPv4).IPAddress
+# The virtual network can take a little while to appear.
+docker run --rm $image cmd /c ver
+$ip = ''
+foreach ($n in 1..60) {
+  $ip = (Get-NetIPAddress -InterfaceAlias 'vEthernet (nat)' -AddressFamily IPv4 -ErrorAction SilentlyContinue).IPAddress
+  if ($ip) { break }; Start-Sleep 1
+}
+if (-not $ip) { ipconfig /all; throw 'there is no virtual network' }
 try { Set-NetConnectionProfile -InterfaceAlias 'vEthernet (nat)' -NetworkCategory Private } catch { Write-Host "network category: $_" }
 Get-NetConnectionProfile | Format-Table InterfaceAlias, NetworkCategory | Out-String | Write-Host
 
