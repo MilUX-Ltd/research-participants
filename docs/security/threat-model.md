@@ -1,6 +1,6 @@
 # Threat model and known risks
 
-Written for 0.1.0, updated for 0.6.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
+Written for 0.1.0, updated for 0.8.0, and reviewed when a release changes access, data or what faces the network. The review behind it was done by an AI assistant working from the code. **No independent test has been done**; that is [issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17).
 
 ## What we protect
 
@@ -19,6 +19,7 @@ Who the participants are, what they said, and the fact that they took part. For 
 | Threat | Answer | Tested by |
 | --- | --- | --- |
 | Files or backup copied | AES-256-GCM on identifying fields, bound to the record; key in a separate file | AT-03, AT-15 |
+| Someone else on the same Windows computer opens the files | An access list that names only the person, the system and administrators, on the data folder, the key, the database and backups; data kept in the part of the profile that stays on the computer | AT-52, AT-53 |
 | Password guessing | Argon2id; lockout after ten failures; 30 form posts a minute for each address; second step on networked servers | AT-14, AT-21 |
 | Stolen session | Cookie is HttpOnly, SameSite and, over HTTPS, Secure; idle and 12-hour limits; only a hash is stored | |
 | Someone signs in as a colleague through single sign-on | Signature, audience, state, nonce and PKCE checked; only accounts an administrator added; tied to one identity after first use; unchecked addresses refused | AT-32 |
@@ -67,4 +68,7 @@ Who the participants are, what they said, and the fact that they took part. For 
 | The names of your own fields and their choices are not encrypted | They describe the form, not a person. Do not put anything sensitive in them |
 | Whoever holds the update key and can publish a release can put a program on every Mac with updates on | True of any self-updating app. Keep the key as [Releasing](../releasing.md) says, or leave updates off |
 | Someone who controls the network can hide a new version | The app cannot tell "none" from "blocked". The page shows when it could not ask |
+| On Windows, a data folder that already had other things in it keeps its own access list | The kit does not change who can open files that are not its own. The key and database are still private, but recent changes sit for a while in a file beside them, with names encrypted. Use an empty folder |
+| A drive without access lists, such as many USB sticks, cannot keep files private on Windows | The kit says so in its log, which the window does not show |
+| The Windows program is not signed | Windows warns about it, and cannot tell a changed copy from a real one. Check the download against its published hash |
 | The Mac app is not notarised | [Issue 13](https://github.com/MilUX-Ltd/research-participants/issues/13). Check the download against its published hash |

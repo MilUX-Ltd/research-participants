@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.8.0 (26 December 2026)
+
+- **The kit runs on Windows.** Download it, unzip it and open **Research Participants**. It opens in your browser, and a small window shows that it is running. Close the window to stop it.
+- Nothing is installed, and you do not need to be an administrator.
+- Only your Windows account, the system and the computer's administrators can read the data and key files. The data stays on the computer, out of the settings that some organisations copy to a server.
+- Windows warns about the program the first time, because it is not signed yet. A computer that your organisation manages may block it.
+- Windows does not yet have updates from inside the app, or unlocking with a fingerprint or face.
+- Mac, Linux and Docker have not changed.
+
 ## 0.7.0 (26 December 2026)
 
 - **Open the Mac app with Touch ID or your Mac password.** Turn it on in Your account. It links one person at a time, and asks for the kit's own password once.

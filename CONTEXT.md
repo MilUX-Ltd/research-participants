@@ -4,6 +4,7 @@ What the kit promises to stay the same between releases. A change here that brea
 
 - **Settings**: the environment variables in `docs/install.md`.
 - **Commands**: `serve`, `mcp`, `backup`, `verify-audit`, `new-password`, `unlock` (for the Mac app), `health`, `phrases`, `version`.
+- **Windows**: the two programs in the download, and the data folder in the local part of the profile. `cmd/participants/window_windows.go` is the window. Who can read a file is set in `internal/core/private_windows.go`, because Windows ignores Go's file modes. `windows/build.sh` builds it on any system.
 - **Files**: `participants.db` and `participants.key`. Language files in `languages/`. The database updates itself on start. Released migrations are never edited.
 - **Updates**: `internal/update` finds, checks and unpacks a new Mac app. The program then stops with code 75, and `mac/main.swift` swaps the inside of the bundle. See `docs/releasing.md` for the signing key.
 - **Controls**: the keys in `docs/controls.md`. Each says where it applies: the kit, people and panels, or a study. `App.Policy` gives the first two and `App.StudyPolicy` gives a study's. A new control starts at its government value.

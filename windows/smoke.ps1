@@ -67,7 +67,7 @@ foreach ($name in 'participants.key', 'participants.db', 'participants.db-wal') 
 $tries += "echo done > $place\out\done.txt"
 [void] (Start-AsOther $tries)
 Wait-Until 'someone else has tried to read the files' { Test-Path "$place\out\done.txt" }
-if ((Get-Content "$place\out\plain.txt") -notmatch 'anyone can read this') { throw 'the other account could not read an ordinary file, so this proves nothing' }
+if ((Get-Content "$place\out\plain.txt" -Raw) -notmatch 'anyone can read this') { throw 'the other account could not read an ordinary file, so this proves nothing' }
 $taken = Get-ChildItem "$place\out" 'participants.*'
 if ($taken) { throw "someone else could read $($taken.Name)" }
 Write-Host 'ok: someone else cannot read the data or the key'
@@ -75,8 +75,8 @@ Stop-Process $mine
 
 [void] (Start-AsOther @('set PARTICIPANTS_ADDR=127.0.0.1:18322', "whoami /groups > $place\out\groups.txt", "$command serve > $place\out\serve.txt 2>&1"))
 try { Wait-Until 'someone who is not an administrator can run it' { Answers 18322 } } finally { Get-Content "$place\out\serve.txt" -ErrorAction SilentlyContinue }
-if ((Get-Content "$place\out\groups.txt") -match 'S-1-5-32-544') { throw 'that account is an administrator, so this proves nothing' }
-if ((Get-Content "$place\out\serve.txt") -notmatch 'kit-other.*AppData.Local') { throw 'their data is not in their own profile' }
+if ((Get-Content "$place\out\groups.txt" -Raw) -match 'S-1-5-32-544') { throw 'that account is an administrator, so this proves nothing' }
+if ((Get-Content "$place\out\serve.txt" -Raw) -notmatch 'kit-other.*AppData.Local') { throw 'their data is not in their own profile' }
 
 Get-Process participants -ErrorAction SilentlyContinue | Where-Object Path -eq $command | Stop-Process
 Remove-LocalUser kit-other
