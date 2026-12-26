@@ -1,0 +1,82 @@
+{{define "top"}}<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Error}}Problem: {{end}}{{.Title}} | Team Link</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg" type="image/svg+xml"></head><body>
+<a class="skip" href="#main">Skip to the main content</a>
+<header class="top"><div class="wrap"><a class="brand" href="/">Team Link</a>
+<nav aria-label="Main"><a href="/lead">Share your kit</a><a href="/join">Join a team</a></nav>
+<form class="cell push" method="post" action="/quit"><button class="quiet slim">Close Team Link</button></form></div></header>
+<div class="wrap"><main id="main">
+{{if .Error}}<div class="note bad" role="alert"><p><strong>There is a problem.</strong> {{.Error}}</p></div>{{end}}
+<h1>{{.Title}}</h1>{{end}}
+{{define "end"}}</main></div><footer><div class="wrap">Team Link demonstration. Use invented people only: nobody independent has tested its security.</div></footer></body></html>{{end}}
+
+{{define "home"}}{{template "top" .}}
+<p class="lede">One computer keeps the data. Everyone else sees the same kit, with their own account.</p>
+<ul class="cards"><li class="card"><h2>I lead the research</h2><p>The kit and its data are on this computer, and you want colleagues to use them.</p><p><a class="button" href="/lead">Share your kit</a></p></li>
+<li class="card"><h2>I am joining a team</h2><p>The lead has given you a join code. You do not need the kit on this computer.</p><p><a class="button" href="/join">Join your team's kit</a></p></li></ul>
+{{template "end" .}}{{end}}
+
+{{define "lead"}}{{template "top" .}}
+{{if .Sharing}}
+<div class="note good" role="status"><p><strong>Sharing is on</strong>{{if eq .S.Route "office"}}, over the office network{{else}}, through {{.S.Folder}}{{end}}. Keep this computer awake, with Team Link and the kit open.</p></div>
+{{if not .KitOpen}}<div class="note bad" role="alert"><p>The kit is closed. Open Research Participants so that colleagues can use it.</p></div>{{end}}
+{{if .Waiting}}<h2>Waiting to be let in</h2><p>Ask your colleague to read you the number on their screen. Let them in only if it matches.</p>
+{{range .Waiting}}<div class="card start"><h3>{{.Name}}</h3><p>Number: <strong class="mono">{{.Check}}</strong></p><div class="row"><form method="post" action="/lead/let"><input type="hidden" name="id" value="{{.ID}}"><button>The number matches<span class="skip"> for {{.Name}}</span></button></form>
+<form method="post" action="/lead/remove"><input type="hidden" name="id" value="{{.ID}}"><button class="danger">Refuse<span class="skip"> {{.Name}}</span></button></form></div></div>{{end}}{{end}}
+<h2>Add a colleague</h2>
+<ol class="steps"><li>In the kit, open Settings, then Data and AI controls, and set <strong>Second sign-in step</strong> to <strong>Always</strong>. Nobody can sign in through Team Link until you do.</li>
+<li>In the kit, give them an account in Settings, Team.</li><li>Make a join code for their computer here, and send it to them.</li></ol>
+<form method="post" action="/lead/invite" class="inline"><div class="field"><label for="name">Whose computer is it for?</label><input id="name" name="name" required maxlength="80" value="{{index .Posted "name"}}"></div><button>Make a join code</button></form>
+<p><a href="/lead">Check for new computers</a></p>
+{{else}}
+<p class="lede">Colleagues use the kit on this computer. The data stays here.</p>
+{{if not .KitOpen}}<div class="note"><p><strong>Open the kit first.</strong> Team Link cannot find Research Participants running on this computer. <a href="/lead">Look again</a></p></div>
+{{else if not .KitReady}}<div class="note"><p><strong>Create your own account in the kit first.</strong> <a href="/lead">Look again</a></p></div>{{end}}
+{{$r := or (index .Posted "route") .S.Route "office"}}
+<form method="post" action="/lead/start"><fieldset class="field"><legend>How will colleagues connect?</legend>
+<label class="tick"><input type="radio" name="route" value="office"{{if eq $r "office"}} checked{{end}}><span><strong>Over the office network</strong><span class="help">Fastest. This computer must be allowed to accept connections.</span></span></label>
+<label class="tick"><input type="radio" name="route" value="drive"{{if eq $r "drive"}} checked{{end}}><span><strong>Through a shared network drive</strong><span class="help">For when the firewall will not allow the office network. Not for OneDrive or Google Drive, which are too slow for this.</span></span></label></fieldset>
+<details{{if eq $r "office"}} open{{end}}><summary>Office network: check the firewall</summary>
+<p>On a work computer this usually needs your IT team. If Windows asks about its firewall and you are not an administrator, Windows blocks Team Link whichever button you press. So ask first.</p>
+<p>Ask them to let <strong>Team Link</strong> accept connections on <strong>TCP port {{.Port}}</strong>, on the company network only{{if .Address}}, at {{.Address}}{{end}}.</p>
+{{if .Rule}}<p>They can use this:</p><p class="link mono">{{.Rule}}</p>{{end}}
+<label class="tick"><input type="checkbox" name="allowed">This computer may accept connections</label></details>
+<details{{if eq $r "drive"}} open{{end}}><summary>Shared drive: choose the folder</summary>
+<div class="field"><label for="folder">Folder on the shared drive</label><span class="help" id="folder-help">Everyone who joins must be able to add files there. Team Link makes its own folder inside it, and everything it writes is locked.</span><input id="folder" name="folder" value="{{.Folder}}" aria-describedby="folder-help"></div></details>
+<button>Start sharing</button></form>
+{{end}}
+{{if .In}}<h2>Computers you have let in</h2><div class="scroll"><table><thead><tr><th>Name</th><th>Added</th><th><span class="skip">Remove</span></th></tr></thead><tbody>
+{{range .In}}<tr><td>{{.Name}}</td><td>{{.Added.Format "2 January 2006"}}</td><td><form class="cell" method="post" action="/lead/remove"><input type="hidden" name="id" value="{{.ID}}"><button class="danger slim">Remove<span class="skip"> {{.Name}}</span></button></form></td></tr>{{end}}</tbody></table></div>
+<p class="soft">Removing a computer shuts it out at once. If someone has left, disable their account in the kit as well.</p>{{end}}
+{{if .Sharing}}<form method="post" action="/lead/stop"><button class="quiet">Stop sharing</button></form>{{end}}
+{{template "end" .}}{{end}}
+
+{{define "code"}}{{template "top" .}}
+<p>Send this to {{.For}}. It works once, for one hour, while you are sharing.</p>
+<p class="link mono">{{.Code}}</p>
+{{if eq .S.Route "drive"}}<p>Tell them the folder too: <strong>{{.Folder}}</strong>. The drive may have a different letter or path on their computer.</p>{{end}}
+<ol class="steps"><li>They open Team Link, choose <strong>Join a team</strong> and paste the code.</li><li>Their screen shows a six-digit number. Ask them to read it to you, by phone or in person.</li><li>Let them in only if it matches the number on your screen.</li></ol>
+<p><a class="button" href="/lead">See who is waiting</a></p>
+{{template "end" .}}{{end}}
+
+{{define "join"}}{{template "top" .}}
+{{if not .S.Joined}}
+<p class="lede">You need a join code from the person who leads the research, and an account they have made for you in the kit.</p>
+<form method="post" action="/join"><div class="field"><label for="code">Join code</label><span class="help" id="code-help">It starts with TL1</span><textarea id="code" name="code" required aria-describedby="code-help" spellcheck="false">{{index .Posted "code"}}</textarea></div>
+<div class="field"><label for="folder">Folder on the shared drive <span class="soft">(only if the lead gave you one)</span></label><span class="help" id="folder-help">As you see it on this computer, such as S:\Research</span><input id="folder" name="folder" value="{{index .Posted "folder"}}" aria-describedby="folder-help"></div>
+<button>Join</button></form>
+{{else if .Let}}
+<div class="note good" role="status"><p><strong>You are connected.</strong> Sign in with your own email address and password. The first time, the kit helps you set up an authenticator app.</p></div>
+<p><a class="button" href="{{.Pages}}">Open the kit</a></p><p>Keep Team Link open while you work. It needs the lead's computer to be on.</p>
+{{else if .Reached}}
+<div class="card start"><h2>Read this number to the lead</h2><p class="lede"><strong class="mono">{{.Check}}</strong></p><p>They let you in if it matches the number on their screen. If they have removed this computer, ask for a new code.</p></div>
+<p><a class="button" href="/join">Check again</a></p>
+{{else}}
+<div class="note" role="status"><p><strong>The lead's computer is not answering.</strong> Check that it is on, with Team Link and the kit open.</p></div>
+<p><a class="button" href="/join">Try again</a></p>
+{{end}}
+{{if .S.Joined}}<form method="post" action="/join/leave"><button class="quiet">Leave this team</button></form>{{end}}
+{{template "end" .}}{{end}}
+
+{{define "problem"}}<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}} | Team Link</title><link rel="stylesheet" href="/static/style.css"></head><body><div class="wrap narrow"><main id="main"><h1>{{.Title}}</h1><p>{{.Error}}</p>{{if not .Last}}<p><a href="/">Try again</a></p>{{end}}</main></div></body></html>{{end}}

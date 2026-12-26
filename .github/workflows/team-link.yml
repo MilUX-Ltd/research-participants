@@ -1,0 +1,39 @@
+# Tests the Team Link demonstration on real Windows and Mac computers, against
+# the kit itself. On Windows the drive tests go through a real network share.
+name: Team Link demonstration
+on:
+  push:
+    branches: [claude/project-thread-1sbp3c]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: d232900908e3692098055e86a7f108824597597a # the kit with Windows support
+          path: kit
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: cd kit && go build -o ../participants.exe ./cmd/participants
+        shell: bash
+      - name: Make a network share
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\share | Out-Null
+          New-SmbShare -Name research -Path C:\share -FullAccess Everyone | Out-Null
+          icacls C:\share /grant "Everyone:(OI)(CI)F" | Out-Null
+          Get-SmbClientConfiguration | Format-List DirectoryCacheLifetime,FileInfoCacheLifetime,FileNotFoundCacheLifetime
+          "DRIVE=\\localhost\research" >> $env:GITHUB_ENV
+      - run: cd team-link && KIT="$GITHUB_WORKSPACE/participants.exe" go test -count=1 -v .
+        shell: bash
