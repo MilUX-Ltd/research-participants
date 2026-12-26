@@ -29,7 +29,8 @@ jobs:
       - name: Two computers, a router and a file server
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq samba cifs-utils tcpdump linux-modules-extra-$(uname -r) >/dev/null
+          sudo apt-get update -q && sudo apt-get install -yq samba cifs-utils tcpdump iproute2 iptables >/dev/null
+          sudo modprobe cifs; sudo modprobe sch_netem || true
           sudo systemctl stop smbd nmbd || true
           sudo bash team-link/trial/linux.sh "$PWD/built"
       - name: Two Windows computers
