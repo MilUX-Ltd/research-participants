@@ -2,13 +2,43 @@
 
 One program does everything. It keeps its data in one folder.
 
+- [Choose where to run it](#choose-where-to-run-it)
+- Install: [Mac](#mac), [Linux computer](#linux-computer), [private server](#private-server), [server with a web address](#server-with-a-web-address), [Docker](#docker)
+- [First sign-in](#first-sign-in)
+- Look after it: [back up](#back-up), [restore](#restore), [move](#move-to-another-computer), [upgrade](#upgrade), [forgotten password](#forgotten-password)
+- Set it up further: [settings](#settings), [email](#email), [single sign-on](#single-sign-on), [Touch ID](#unlock-with-touch-id)
+
+Once it is running, read the [user guide](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/guide.md).
+
+## Choose where to run it
+
+| | Mac app | Linux computer | Private server | Server with a web address |
+| --- | --- | --- | --- | --- |
+| **Good for** | One researcher | One researcher | A small team that can use SSH | A team, with participants online |
+| **Who can open it** | Only you, on that Mac | Only you, on that computer | People with a login on the server | Anyone can reach the sign-in page |
+| **Links for participants** | No | No | No | Yes |
+| **Always on** | While the app is open | While the program runs | Yes | Yes |
+| **You need** | macOS 13 or later | A terminal | A Linux server and SSH | A Linux server, a web address and a TLS certificate |
+| **Who looks after it** | You | You | Someone who runs Linux servers | Someone who runs public web servers |
+
+**Links for participants** are the web pages where people answer a screener, give consent, book a session or join a panel. On the first three options, only a computer that can open the kit can open them. Go through the screener and consent form with each person instead.
+
+**A cloud server puts personal data with your cloud provider.** Check that you are allowed to, and choose the region it is kept in.
+
+**Nobody independent has tested the kit's security yet.** Satisfy yourself, and your security lead, before you put it on a public address. [Issue 17](https://github.com/MilUX-Ltd/research-participants/issues/17) tracks that test. For government and MOD work, read [where to run it](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/government.md#where-to-run-it) first.
+
+There is no Windows version. On Windows, open a kit that runs on a server, or try Docker, which we have not tested there.
+
+You can start on one computer and [move to a server later](#move-to-another-computer).
+
 ## Mac
 
 Needs macOS 13 or later, on Apple silicon or Intel.
 
-1. Download `Research-Participants-…-mac.zip` from [Releases](https://github.com/MilUX-Ltd/research-participants/releases) and unzip it.
-2. Move **Research Participants** to Applications and open it.
-3. macOS will say it cannot check the app, because it is not yet notarised. Open System Settings, then Privacy & Security, and choose **Open Anyway**.
+1. Download `Research-Participants-…-mac.zip` from the [latest release](https://github.com/MilUX-Ltd/research-participants/releases/latest) and unzip it.
+2. Move **Research Participants** to Applications and open it. If your Mac account may not change Applications, use the Applications folder inside your own home folder.
+3. macOS will say it cannot check the app, because it is not yet notarised. Open System Settings, then Privacy & Security, and choose **Open Anyway**. You do this once.
+4. Go on to [first sign-in](#first-sign-in).
 
 The kit runs only while the app is open, and only this Mac can reach it. The data is in `~/Library/Application Support/Research Participants`; **Show Data Folder** in the app menu opens it. Turn on FileVault, because the key sits beside the data.
 
@@ -20,48 +50,131 @@ From version 0.6.0 the app can update itself. An administrator turns this on in 
 
 The app must be somewhere your Mac account may change. If it is not, the page says so. The Applications folder inside your own home folder always works.
 
-## Linux or a virtual machine
+## Linux computer
+
+For one person, on the computer in front of them.
+
+1. Download the file for your processor from the [latest release](https://github.com/MilUX-Ltd/research-participants/releases/latest): `linux-amd64` for most computers, `linux-arm64` for ARM.
+2. Unpack it and start the kit:
 
 ```sh
-tar xzf participants-…-linux-amd64.tar.gz && cd participants-…
+tar xzf participants-*-linux-*.tar.gz
+cd participants-*/
+./participants
+```
+
+3. Open http://127.0.0.1:8321 and go on to [first sign-in](#first-sign-in).
+
+The kit runs until you press Ctrl and C. The data is in `~/.config/Research Participants`. Turn on full disk encryption, because the key sits beside the data.
+
+To keep it running all the time, install it as a service, as below. The service keeps its data in a different place, so do that before you add anyone.
+
+## Private server
+
+For a machine in your office or a virtual machine in the cloud, with nothing open to the internet but SSH.
+
+### Install the service
+
+On the server, download the file for its processor from the [latest release](https://github.com/MilUX-Ltd/research-participants/releases/latest), then:
+
+```sh
+tar xzf participants-*-linux-*.tar.gz
+cd participants-*/
 sudo install -m 755 participants /usr/local/bin/
 sudo install -m 644 participants.service /etc/systemd/system/
 sudo systemctl enable --now participants
 ```
 
-The service runs as its own locked-down user, with data in `/var/lib/participants`. It answers only on the machine itself at `http://127.0.0.1:8321`.
+The service runs as its own locked-down user, with data in `/var/lib/participants`. It starts again when the server does. It answers only on the machine itself, at `http://127.0.0.1:8321`.
 
-To use it from another computer without opening it to the network, use an SSH tunnel:
+### Open it from your own computer
+
+Each person runs this on their own computer, and leaves it running:
 
 ```sh
 ssh -L 8321:127.0.0.1:8321 you@your-server
 ```
 
-To let a team use it, put a TLS proxy such as Caddy or nginx in front and tell the kit its public address in `/etc/participants.env`:
+Then they open http://127.0.0.1:8321 in their browser.
+
+Two things to do straight away:
+
+- **Create the first account yourself.** Until someone does, anyone with a login on the server can.
+- **Turn on the second sign-in step.** The kit cannot tell that people are coming through a tunnel, so it does not ask for one. In Settings, Data and AI controls, set "Second sign-in step" to **Always**.
+
+## Server with a web address
+
+For a team, and for participants to use the kit online. You need a server that the internet can reach on ports 80 and 443, and a web address, such as `research.example.org`, that points to it.
+
+If you use Docker, [the compose file](#docker-with-a-web-address) does steps 2 and 3 for you.
+
+1. [Install the service](#install-the-service) on the server.
+2. Tell the kit its public address. Put this in `/etc/participants.env`, then run `sudo systemctl restart participants`:
 
 ```sh
 PARTICIPANTS_URL=https://research.example.org
 PARTICIPANTS_TRUST_PROXY=1
 ```
 
-The proxy must pass on the original `Host` header and set `X-Forwarded-For`. When other computers can reach the kit, setup asks for a code, which it prints in its log: `journalctl -u participants`.
+3. Put a TLS proxy in front. With [Caddy](https://caddyserver.com/docs/install), this is the whole of `/etc/caddy/Caddyfile`, and it gets the certificate for you. Run `sudo systemctl reload caddy` after changing it.
+
+```
+research.example.org {
+	reverse_proxy 127.0.0.1:8321
+}
+```
+
+4. Find the setup code in the log with `sudo journalctl -u participants`. Open your address and go on to [first sign-in](#first-sign-in).
+
+Any other proxy works if it passes on the original `Host` header and sets `X-Forwarded-For`. Never open port 8321 itself to a network: it has no encryption.
+
+At this point the web address works, but participants' pages stay off until you allow them. A study started as Standard or Permissive has them on. For panels, turn on "Public web forms" in Settings, Data and AI controls.
 
 ## Docker
 
+There is no ready-made image yet, so you build one from the source. This runs the kit for one computer:
+
 ```sh
+git clone https://github.com/MilUX-Ltd/research-participants.git
+cd research-participants
 docker build -t research-participants .
-docker run -d --name participants -p 127.0.0.1:8321:8321 \
-  -e PARTICIPANTS_URL=http://127.0.0.1:8321 -v participants:/data research-participants
+docker run -d --name participants --restart unless-stopped \
+  -p 127.0.0.1:8321:8321 \
+  -e PARTICIPANTS_URL=http://127.0.0.1:8321 \
+  -v participants:/data research-participants
 docker logs participants   # shows the setup code
 ```
 
-[`deploy/compose.yaml`](../deploy/compose.yaml) adds a proxy with an automatic TLS certificate, for a server with a public name.
+Then open http://127.0.0.1:8321 and go on to [first sign-in](#first-sign-in). The data is in the Docker volume called `participants`. Deleting the container keeps it. Deleting the volume loses it.
+
+This builds the newest code, which can be ahead of the latest release. To build a release, run `git checkout v0.6.0`, with the version you want, before `docker build`.
 
 In a container, the kit sees assistants on the same computer as coming from elsewhere. To connect one, turn off "Only assistants on this computer", and keep the port bound to `127.0.0.1`.
 
+### Docker with a web address
+
+[`deploy/compose.yaml`](https://github.com/MilUX-Ltd/research-participants/blob/main/deploy/compose.yaml) runs the kit behind Caddy, which gets and renews the certificate. Point your web address at the server first, then:
+
+```sh
+cd deploy
+export PARTICIPANTS_HOST=research.example.org
+docker compose up -d
+docker compose logs kit   # shows the setup code
+```
+
+## First sign-in
+
+1. Open the kit's address. In the Mac app, the page is already there.
+2. If it asks for a **setup code**, copy it from the log. It asks only when other computers might reach the kit. The code changes each time the kit starts, so use the last one in the log.
+3. Enter your name, email address and a password of at least 12 characters. This is the first administrator account. The kit does not send anything to the address.
+4. **Copy the key file somewhere safe**, such as a password manager. The front page shows where it is. See [back up](#back-up) for why.
+5. If other people will use the kit, add them in Settings, Team. Make one of them an administrator too, so that you can help each other back in.
+
+Next, read the [user guide](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/guide.md).
+
 ## Settings
 
-All are optional environment variables.
+All are optional environment variables. With the service, put them in `/etc/participants.env`, one on each line, and restart it. With Docker, add each with `-e`. The Mac app has no place to set them.
 
 | Name | Default | What it does |
 | --- | --- | --- |
@@ -75,9 +188,20 @@ All are optional environment variables.
 | `PARTICIPANTS_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_NAME`, `_TRUST_EMAIL` | none | [Single sign-on](#single-sign-on) |
 | `PARTICIPANTS_TOKEN` | none | For `participants mcp` only: the assistant's token |
 
+## Email
+
+The kit sends email only if you give it a mail server, and only where the "Send email from this server" [control](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/controls.md) allows it. Without one, it writes each message for you to copy into your own email.
+
+```sh
+PARTICIPANTS_SMTP_HOST=mail.example.org
+PARTICIPANTS_SMTP_USER=research@example.org
+PARTICIPANTS_SMTP_PASSWORD=…
+PARTICIPANTS_SMTP_FROM=research@example.org
+```
+
 ## Reminders
 
-The kit looks for sessions that need a reminder every minute while it is running, and as soon as it starts. On a Mac that means while the app is open. What it does then is set by two [controls](controls.md). It emails a reminder only if a mail server is set and both "Session reminders" and "Send email from this server" allow it.
+The kit looks for sessions that need a reminder every minute while it is running, and as soon as it starts. On a Mac that means while the app is open. What it does then is set by two [controls](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/controls.md). It emails a reminder only if a mail server is set and both "Session reminders" and "Send email from this server" allow it.
 
 ## Single sign-on
 
@@ -105,25 +229,89 @@ Administrators can always use their password, so that there is a way in when the
 
 ## Back up
 
+You need two things: a backup of the database, taken often, and a copy of the key file, taken once.
+
+**A backup is useless without the key file, and the key is not in it.** Copy `participants.key` once and keep it somewhere else, such as a password manager. If you lose the key, nobody can recover the names. If someone gets both, they can read everything, so keep them apart.
+
+A backup is safe to take while the kit is running.
+
+**Mac:**
+
 ```sh
-participants backup /safe/place/participants-2027-01-31.db
+"/Applications/Research Participants.app/Contents/MacOS/participants" backup ~/Desktop/participants-2027-01-31.db
 ```
 
-This is safe while the kit is running. Under systemd, run it as root with `PARTICIPANTS_DATA=/var/lib/participants` set.
+**Linux computer**, from the folder you unpacked: `./participants backup /safe/place/participants-2027-01-31.db`
 
-**The backup is useless without the key file, and the key is not in it.** If you added language files, copy the `languages` folder too. Copy `participants.key` once and keep it somewhere else, such as a password manager. If you lose the key, nobody can recover the names.
+**Service:**
 
-Erasing someone does not reach into old backups. Delete backups on a schedule, and say so in your privacy notice.
+```sh
+sudo env PARTICIPANTS_DATA=/var/lib/participants /usr/local/bin/participants backup /safe/place/participants-2027-01-31.db
+```
 
-To restore, put the backup in the data folder as `participants.db`, with the key beside it, and start the kit.
+**Docker:**
+
+```sh
+docker exec participants /participants backup /data/backup.db
+docker cp participants:/data/backup.db ./participants-2027-01-31.db
+docker cp participants:/data/participants.key ./participants.key   # once, then store it apart
+```
+
+With the compose file, run the same from `deploy`, with `docker compose exec kit` in place of `docker exec participants`, and `docker compose cp kit:` in place of `docker cp participants:`.
+
+If you added language files, copy the `languages` folder too.
+
+Erasing someone does not reach into old backups. Delete backups on a schedule, and say so in your privacy notice. With Docker, that includes the copy in `/data`.
+
+## Restore
+
+1. Stop the kit.
+2. In the data folder, move away `participants.db`, and `participants.db-wal` and `participants.db-shm` if they are there.
+3. Put the backup in the data folder as `participants.db`, with `participants.key` beside it.
+4. Start the kit.
+
+With the service, the files must belong to the service's own user, so do this between steps 3 and 4:
+
+```sh
+sudo sh -c 'chown --reference=/var/lib/participants/ /var/lib/participants/participants.*'
+```
+
+With Docker, do it all like this, with `backup.db` and `participants.key` in the folder you are in. It replaces what is in the volume:
+
+```sh
+docker stop participants
+docker run --rm -v participants:/data -v "$PWD":/from alpine sh -c \
+  'rm -f /data/participants.db* && cp /from/backup.db /data/participants.db && cp /from/participants.key /data/ && chown -R 65532:65532 /data'
+docker start participants
+```
+
+With the compose file, run `docker compose stop kit` first and `docker compose start kit` after, and use the volume `deploy_data` in place of `participants`.
+
+## Move to another computer
+
+You can start on a Mac and move to a server when your team grows.
+
+1. [Back up](#back-up) the old kit, and find its `participants.key`.
+2. Install the same version, or a newer one, on the new computer and start it once. Do not create an account.
+3. [Restore](#restore) the backup and the key there.
+4. Sign in with the account you already have. Check that you can see people's names.
+5. Stop using the old kit, and delete its data once you are sure.
+
+The two do not stay in step, so use only one. Anyone with a link to the old address needs a new message with the new one.
 
 ## Upgrade
 
-Back up, replace the program or app, and start it. The Mac app can also [update itself](#updates). The database updates itself. An older version refuses to open a newer database.
+Back up first. The database updates itself when the new version starts. An older version refuses to open a newer database.
+
+- **Mac:** let the app [update itself](#updates), or replace the app with the new one.
+- **Linux computer:** stop the kit, unpack the new version and start that.
+- **Service:** unpack the new version, then run `sudo install -m 755 participants /usr/local/bin/` and `sudo systemctl restart participants`.
+- **Docker:** run `git pull` and `docker build` again, then `docker rm -f participants` and the same `docker run` command as before. The data stays in the volume.
+- **Docker with a web address:** run `git pull`, then `docker compose up -d --build` in `deploy`.
 
 ## Unlock with Touch ID
 
-In the Mac app, an administrator can turn this on in **Your account**. It asks for your kit password once. After that, the app asks for Touch ID or your Mac password when you open it, or when it has signed you out for being idle.
+From version 0.7.0, an administrator can turn this on in the Mac app, in **Your account**. It asks for your kit password once. After that, the app asks for Touch ID or your Mac password when you open it, or when it has signed you out for being idle.
 
 Anyone who can unlock your Mac account can then open the kit as you. Leave it off on a Mac account that people share. It links one person at a time, and a new password set by someone else unlinks it.
 
@@ -134,11 +322,15 @@ Another administrator can set a new one in Settings, Team.
 If you are the only administrator:
 
 - **In the Mac app**, choose "Forgotten your password?" on the sign-in page, or "Choose a New Password…" in the Research Participants menu. It asks for Touch ID or your Mac password first.
-- **On a server**, run this where the kit runs, with the same settings, then open the link it prints while the kit is running:
+- **Anywhere else**, run the line that fits where the kit runs, then open the link it prints while the kit is running:
 
 ```sh
-participants new-password
+./participants new-password   # Linux computer
+sudo env PARTICIPANTS_DATA=/var/lib/participants /usr/local/bin/participants new-password   # service
+docker exec participants /participants new-password   # Docker
 ```
+
+If the kit has a web address, add `PARTICIPANTS_URL=https://research.example.org` after `env`, so that the link is right. Docker already knows it.
 
 The link works once and lasts 15 minutes. Anyone who has it can choose an administrator's password, so do not send it by email or chat. A new password signs that person out everywhere and disconnects their assistants. If they have also lost their authenticator app, the same page can turn the second step off for them. Both the link and the change are in the audit log.
 

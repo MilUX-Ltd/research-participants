@@ -7,6 +7,7 @@ This project follows [semantic versioning](https://semver.org).
 - **Open the Mac app with Touch ID or your Mac password.** Turn it on in Your account. It links one person at a time, and asks for the kit's own password once.
 - It is off until an administrator allows it, and no preset does. The kit still locks after the idle time, and still asks for the second sign-in step where the controls ask for one.
 - Linux and Docker have not changed.
+- **A [user guide](https://github.com/MilUX-Ltd/research-participants/blob/main/docs/guide.md)**, from starting a study to deleting its data. The README and install guide now compare the places you can run the kit, and cover restoring a backup and moving to another computer.
 
 ## 0.6.0 (26 December 2026)
 

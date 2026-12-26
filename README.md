@@ -2,13 +2,15 @@
 
 An open source kit for recruiting and managing user research participants. It runs on your own Mac, computer or server, and the data stays there.
 
+[Choose where to run it](#choose-where-to-run-it) · [Install it](#install-it) · [Use it](#use-it) · [User guide](docs/guide.md)
+
 A [MilUX](https://milux.co.uk) initiative, under the [MIT licence](LICENSE).
 
 ![A study's list of people, with their stage, screener result and consent](docs/images/people.png)
 
 ## What it does
 
-- **People and panels.** Keep a list of participants, import one from a spreadsheet, and let people sign up to a panel.
+- **People.** Keep one list of participants, and import it from a spreadsheet if you have one.
 - **Studies.** Each has a purpose, lawful basis, ethics status, gatekeeper approval and team. The kit can hold recruitment until those are in place.
 - **Screeners.** Ask questions, set which answers qualify, and share a link or a QR code.
 - **Consent.** Publish versioned consent forms, take consent online, in person or on paper, and record withdrawal.
@@ -34,19 +36,56 @@ You do. Choose how strict each study is when you start it, so that strict and re
 
 Names, contact details, notes, answers, signatures and messages are encrypted on disk. Every change goes in an audit log that shows if it has been altered.
 
-## Get started
+## Choose where to run it
 
-**Mac.** Download the Mac zip from [Releases](https://github.com/MilUX-Ltd/research-participants/releases), unzip it and move the app to Applications. The app is not yet notarised by Apple, so the first time you need to allow it in System Settings, Privacy & Security. [More on the Mac app](docs/install.md#mac).
+Every option is the same program with the same features. What changes is who can reach it.
 
-**Linux, a virtual machine or Docker.** See [Install](docs/install.md).
+| Where | Good for | Who can open it | Can participants use links? |
+| --- | --- | --- | --- |
+| [**Mac app**](docs/install.md#mac) | One researcher, or trying it out | Only you, on that Mac | No |
+| [**Linux computer**](docs/install.md#linux-computer) | One researcher | Only you, on that computer | No |
+| [**Private server**](docs/install.md#private-server), in your office or the cloud | A small team that can use SSH | People with a login on the server | No |
+| [**Server with a web address**](docs/install.md#server-with-a-web-address) | A team whose participants sign up, consent and book online | Anyone can reach the sign-in page | Yes |
 
-**From source**, with Go 1.27.5 or later:
+[Docker](docs/install.md#docker) works for any of these except the Mac app. There is no Windows version. On Windows, open a kit that runs on a server, or try Docker, which we have not tested there.
+
+**Not sure? Start with the Mac app or one Linux computer.** You can [move everything to a server later](docs/install.md#move-to-another-computer).
+
+Where links do not work, you go through the screener and consent form with each person, and send messages from your own email.
+
+## Install it
+
+**On a Mac** (macOS 13 or later):
+
+1. Download the file ending in `mac.zip` from the [latest release](https://github.com/MilUX-Ltd/research-participants/releases/latest) and unzip it.
+2. Move **Research Participants** to Applications and open it.
+3. macOS will say that it cannot check the app, because Apple has not yet notarised it. Open System Settings, Privacy & Security, and choose **Open Anyway**.
+
+**On Linux**, download the `linux-amd64` file (or `linux-arm64` for an ARM processor) from the same page, then:
 
 ```sh
-go run github.com/milux-ltd/research-participants/cmd/participants@latest
+tar xzf participants-*-linux-*.tar.gz
+cd participants-*/
+./participants
 ```
 
-Then open http://127.0.0.1:8321.
+Then open http://127.0.0.1:8321 in your browser. It runs until you press Ctrl and C.
+
+**On a server or with Docker**, follow the [install guide](docs/install.md). It also covers backups, upgrades and forgotten passwords.
+
+**From source**, with Go 1.27.5 or later: `go run github.com/milux-ltd/research-participants/cmd/participants@latest`
+
+## Use it
+
+1. **Create your account.** The first person to open the kit becomes its administrator.
+2. **Copy the key file somewhere safe.** The front page says where it is. Without it, nobody can read the names again.
+3. **Start a study** and choose how strict it is.
+4. **Work down "What to do next"** on the study's page. It lists what the study needs before you can recruit.
+5. **Add people**, take their consent, book sessions and record what happened.
+
+![A new study's page, with a list of what to do next and which steps are done](docs/images/next-steps.png)
+
+The [user guide](docs/guide.md) takes you through a whole study, from the first question to deleting the data.
 
 ## Before you use it for real
 
@@ -56,15 +95,25 @@ For government and defence research, read [the government and MOD guide](docs/go
 
 ## Documents
 
-- [Install, back up and upgrade](docs/install.md)
+**Using it**
+
+- [User guide](docs/guide.md)
 - [Data and AI controls](docs/controls.md)
-- [Releasing](docs/releasing.md)
-- [Other languages](docs/languages.md)
 - [AI assistants and agentic research](docs/ai.md)
+- [Other languages](docs/languages.md)
+
+**Running it**
+
+- [Install, back up and upgrade](docs/install.md)
 - [Government and MOD research](docs/government.md)
 - [Data protection impact assessment: a starter](docs/dpia.md)
 - [Threat model and known risks](docs/security/threat-model.md)
+
+**Changing it**
+
+- [Contributing](CONTRIBUTING.md)
 - [Design decisions](docs/adr/)
+- [Releasing](docs/releasing.md)
 
 ## Take part
 
