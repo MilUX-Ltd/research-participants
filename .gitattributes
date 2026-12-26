@@ -1,0 +1,2 @@
+# Windows would otherwise change line endings, and with them what is built.
+* text=auto eol=lf

@@ -28,6 +28,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - run: go test -count=1 ./...
       - run: mac/build.sh "$VERSION" && mac/smoke.sh
+      - run: windows/build.sh "$VERSION"
       - name: Build for Linux
         run: |
           mkdir -p dist/release && mv dist/*.zip dist/release/

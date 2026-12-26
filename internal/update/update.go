@@ -26,7 +26,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -171,7 +170,7 @@ func (u *Updater) blocked() string {
 	// The app swaps what is inside its bundle and leaves the bundle where it is, so
 	// someone who owns the app can update it without being this Mac's administrator.
 	for _, dir := range []string{u.app, filepath.Join(u.app, "Contents")} {
-		if syscall.Access(dir, 2) != nil { // 2 asks about writing
+		if !writable(dir) {
 			return "This Mac account is not allowed to change the app where it is. Move it to the Applications folder inside your home folder and open it from there, or ask whoever looks after this Mac."
 		}
 	}

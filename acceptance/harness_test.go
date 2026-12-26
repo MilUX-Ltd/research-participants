@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,9 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	program = filepath.Join(dir, "participants")
+	if runtime.GOOS == "windows" {
+		program += ".exe"
+	}
 	out, err := exec.Command("go", "build", "-o", program, "../cmd/participants").CombinedOutput()
 	if err != nil {
 		fmt.Printf("build failed: %v\n%s", err, out)

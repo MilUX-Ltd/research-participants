@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -106,6 +107,9 @@ func updatable(t *testing.T, key ed25519.PublicKey, address string) string {
 // AT-44: with an administrator's say-so, the Mac app looks for a new version and
 // installs it when they press the button. It takes only what our key has signed.
 func TestUpdateTheMacApp(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a Mac app cannot be run or replaced on Windows")
+	}
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
 	_, stranger, _ := ed25519.GenerateKey(rand.Reader)
 	f := newReleases(t)
@@ -197,6 +201,9 @@ func TestUpdateTheMacApp(t *testing.T) {
 
 // AT-46: someone whose app cannot be replaced is told why, and nothing is fetched.
 func TestUpdateBlocked(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a Mac app cannot be run or replaced on Windows")
+	}
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
 	f := newReleases(t)
 	f.publish(key, "1.1.0", appZip(t, "1.1.0"))
