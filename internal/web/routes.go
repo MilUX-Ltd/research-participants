@@ -71,6 +71,13 @@ func (s *Server) routes(mux *http.ServeMux) {
 		if a.SSO != nil {
 			d["SSO"] = a.SSO.Name
 		}
+		if s.MacApp {
+			id, err := a.UnlockUser(c)
+			if err != nil {
+				return "", "", nil, err
+			}
+			d["Unlock"] = id != 0
+		}
 		return "login", "Sign in", d, nil
 	}
 	public("/login", login)
@@ -115,10 +122,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 		http.SetCookie(c.w, &http.Cookie{Name: tripCookie, Value: value, Path: "/login/sso", MaxAge: age, HttpOnly: true,
 			Secure: strings.HasPrefix(a.URL, "https://"), SameSite: http.SameSiteLaxMode})
 	}
-	// Both steps are plain visits, so they show the sign-in page again when something is wrong.
-	sso := func(path string, fn func(*ctx) (string, error)) {
+	// These are plain visits, so they show the sign-in page again when something is wrong.
+	visit := func(path string, fn func(*ctx) (string, error)) {
 		public(path, func(c *ctx) (string, string, data, error) {
-			if !s.limits.allow("sso " + s.clientIP(c.r)) {
+			if !s.limits.allow("visit " + s.clientIP(c.r)) {
 				return "", "", nil, core.UserErr("Too many attempts. Wait a minute and try again.")
 			}
 			next, err := fn(c)
@@ -136,14 +143,21 @@ func (s *Server) routes(mux *http.ServeMux) {
 			return "", "", nil, err
 		})
 	}
-	sso("/login/sso", func(c *ctx) (string, error) {
+	visit("/login/unlock/{token}", func(c *ctx) (string, error) {
+		token, err := a.Unlock(c, c.r.PathValue("token"))
+		if err == nil {
+			s.setCookie(c, token)
+		}
+		return "/", err
+	})
+	visit("/login/sso", func(c *ctx) (string, error) {
 		to, note, err := a.StartSSO(c)
 		if err == nil {
 			trip(c, note, 600)
 		}
 		return to, err
 	})
-	sso("/login/sso/callback", func(c *ctx) (string, error) {
+	visit("/login/sso/callback", func(c *ctx) (string, error) {
 		note := ""
 		if k, err := c.r.Cookie(tripCookie); err == nil {
 			note = k.Value
@@ -1327,9 +1341,31 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 
 	account := func(c *ctx) (string, string, data, error) {
 		tokens, err := a.Tokens(c, c.user.ID)
-		return "account", "Your account", data{"Tokens": tokens}, err
+		if err != nil {
+			return "", "", nil, err
+		}
+		id, err := a.UnlockUser(c)
+		return "account", "Your account", data{"Tokens": tokens, "MacApp": s.MacApp, "Unlocks": id == c.user.ID}, err
 	}
 	page("/account", account)
+	action("/account/unlock", func(c *ctx) (string, error) {
+		if !s.MacApp {
+			return "", core.ErrNotFound
+		}
+		if !s.limits.allow(fmt.Sprintf("password %d", c.user.ID)) {
+			return "", core.UserErr("Too many attempts. Wait a minute and try again.")
+		}
+		// An administrator can allow it and link their account in one go.
+		if c.form("allow") == "on" && !c.policy.On("mac_unlock") {
+			if !core.CheckPassword(c.user.Password, c.form("password")) {
+				return "", core.UserErr("Your password is not right")
+			}
+			if err := a.SetPolicy(c, c.who, core.Policy{"mac_unlock": core.On}); err != nil {
+				return "", err
+			}
+		}
+		return "/account?done=saved", a.SetUnlock(c, c.user, c.form("do") == "on", c.form("password"))
+	}, account)
 	action("/account/password", func(c *ctx) (string, error) {
 		if !s.limits.allow(fmt.Sprintf("password %d", c.user.ID)) {
 			return "", core.UserErr("Too many attempts. Wait a minute and try again.")

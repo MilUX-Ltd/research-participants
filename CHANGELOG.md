@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.7.0 (26 December 2026)
+
+- **Open the Mac app with Touch ID or your Mac password.** Turn it on in Your account. It links one person at a time, and asks for the kit's own password once.
+- It is off until an administrator allows it, and no preset does. The kit still locks after the idle time, and still asks for the second sign-in step where the controls ask for one.
+- Linux and Docker have not changed.
+
 ## 0.6.0 (26 December 2026)
 
 - **The Mac app can update itself.** It says when a new version is out, and an administrator presses a button to install it. The app closes and opens again with its data where it was.

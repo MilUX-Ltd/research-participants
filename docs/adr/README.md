@@ -71,3 +71,7 @@ Contacting GitHub is off until someone chooses it, whatever the preset, because 
 ## 16. The computer that holds the data is the way back in
 
 A kit with one administrator had no answer to a forgotten password. Someone who can run a command against the data folder already has the database and its key, so a link made there gives away nothing new. Emailing a link would need a mail server, and would make a mailbox the key to the kit. The Mac app makes the same link, after Touch ID or the Mac password, because a Mac may be left open on a desk.
+
+## 17. Touch ID proves who is at the Mac, and nothing more
+
+macOS tells the app that the owner of the Mac account is there. The app then runs the bundled program, which makes a link that signs in the one linked account. Nothing secret is kept, so there is nothing to steal or to break when the app updates. The cost is that the Mac account becomes the key to that person's kit, so an administrator has to allow it and the person has to link it. It never counts as the second step.

@@ -84,7 +84,7 @@ func run(ctx context.Context, command string, args []string) error {
 	case "help", "-h", "--help":
 		fmt.Printf(usage, version)
 		return nil
-	case "mcp", "backup", "verify-audit", "new-password":
+	case "mcp", "backup", "verify-audit", "new-password", "unlock":
 	default:
 		fmt.Fprintf(os.Stderr, usage, version)
 		return fmt.Errorf("there is no command called %q", command)
@@ -98,6 +98,13 @@ func run(ctx context.Context, command string, args []string) error {
 	switch command {
 	case "mcp":
 		return mcpserver.Stdio(ctx, app, version, os.Getenv("PARTICIPANTS_TOKEN"))
+	case "unlock": // for the Mac app, once macOS has checked who is there
+		path, err := app.UnlockLink(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Println(address(env("PARTICIPANTS_ADDR", "127.0.0.1:8321")) + path)
+		return nil
 	case "new-password":
 		path, err := app.NewPasswordLink(ctx)
 		if err != nil {

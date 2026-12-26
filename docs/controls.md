@@ -23,6 +23,7 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | Who can sign in with a password<br>`password_sign_in` | Kit | administrators | everyone | everyone | Only matters once single sign-on is set up. Administrators always can, so that there is a way in when the provider is down. |
 | Rely on the single sign-on provider for the second step<br>`sso_second_step` | Kit | off | on | on | When off, the kit asks for its own code after single sign-on, unless the provider says that it asked for one. |
 | Sign out after this many idle minutes<br>`idle_minutes` | Kit | 15 | 30 | 120 | Applies to every user. |
+| Unlock the Mac app with Touch ID<br>`mac_unlock` | Kit | off | off | off | Mac app only. Someone links their account once, with its password. Touch ID or the Mac password then opens it. |
 | Researchers can see every participant<br>`researcher_all_participants` | Kit | off | off | on | When off, a researcher sees only people in the studies they belong to. |
 | Researchers can see names and contact details<br>`researcher_contact` | Kit | on | on | on | When off, researchers work with participant numbers and an administrator handles contact. |
 | Researchers can export identifiable data<br>`researcher_export` | Kit | off | off | on | Covers the CSV export of participants. Subject access exports are always for administrators. |

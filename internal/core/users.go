@@ -240,6 +240,9 @@ func (a *App) UpdateUser(ctx context.Context, who Actor, id int64, action, value
 		}
 		// A reset or a block also cuts off assistants, whose tokens someone else may hold.
 		if action == "password" || action == "disable" {
+			if err := forgetUnlock(ctx, tx, id); err != nil {
+				return err
+			}
 			if _, err := tx.ExecContext(ctx, "UPDATE api_tokens SET revoked_at=? WHERE user_id=? AND revoked_at=''", now(), id); err != nil {
 				return err
 			}

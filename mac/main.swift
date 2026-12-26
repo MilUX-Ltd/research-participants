@@ -13,6 +13,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     var home: URL?
     var pending = ""
     var quitting = false
+    var asking = false, sentOn = false, signingOut = false
     // Where the kit leaves a new version of this app, once it has checked its signature.
     let updates = FileManager.default.temporaryDirectory.appendingPathComponent("Research Participants update \(UUID().uuidString)")
 
@@ -124,7 +125,12 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         if url.host == home?.host && url.port == home?.port || url.absoluteString == "about:blank" { return decisionHandler(.allow) }
-        if url.absoluteString == "research-participants:new-password" { newPassword(); return decisionHandler(.cancel) }
+        if url.scheme == "research-participants" {
+            decisionHandler(.cancel)
+            if url.absoluteString.hasSuffix(":unlock") { unlock() } else if url.absoluteString.hasSuffix(":new-password") { newPassword() }
+            return
+        }
+        if url.path == "/logout" && url.host == home?.host { signingOut = true }
         if url.scheme == "https" || url.scheme == "mailto" { NSWorkspace.shared.open(url) }
         decisionHandler(.cancel)
     }
@@ -152,45 +158,68 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
     }
 
-    // A way back in for someone with no other administrator to ask. The bundled program
-    // makes a link that works once. Anyone using this Mac account could run it, so this
-    // first checks that the person here is its owner and not a passer-by.
+    // A way back in for someone with no other administrator to ask.
     @objc func newPassword() {
-        guard home != nil else { return }
+        checkOwner("choose a new password for Research Participants", "A new password could not be set", openIfNoPassword: true) { self.openLink("new-password") }
+    }
+
+    @objc func unlock() {
+        checkOwner("unlock Research Participants", "Research Participants could not be unlocked", openIfNoPassword: false) { self.openLink("unlock") }
+    }
+
+    // The bundled program makes a link that works once. Anyone using this Mac account
+    // could run it, so this first checks that the person here is its owner and not a passer-by.
+    func checkOwner(_ reason: String, _ failed: String, openIfNoPassword: Bool, then go: @escaping () -> Void) {
+        guard home != nil, !asking else { return }
         let owner = LAContext()
         var problem: NSError?
         guard owner.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
             // A Mac account with no password has nothing to check.
-            if problem?.code == LAError.passcodeNotSet.rawValue { return openNewPassword() }
-            return tell("Your Mac could not check that it is you", problem?.localizedDescription ?? "Try again.")
+            if openIfNoPassword && problem?.code == LAError.passcodeNotSet.rawValue { return go() }
+            return tell(failed, problem?.localizedDescription ?? "Your Mac could not check that it is you.")
         }
-        owner.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "choose a new password for Research Participants") { good, error in
+        asking = true
+        owner.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { good, error in
             DispatchQueue.main.async {
-                if good { return self.openNewPassword() }
+                self.asking = false
+                if good { return go() }
                 let code = (error as? LAError)?.code
                 if code != .userCancel && code != .systemCancel && code != .appCancel {
-                    self.tell("Your Mac could not check that it is you", error?.localizedDescription ?? "Try again.")
+                    self.tell(failed, error?.localizedDescription ?? "Your Mac could not check that it is you.")
                 }
             }
         }
     }
 
-    func openNewPassword() {
+    func openLink(_ command: String) {
         let maker = Process(), out = Pipe()
         maker.executableURL = server.executableURL
-        maker.arguments = ["new-password"]
+        maker.arguments = [command]
         maker.environment = server.environment
         maker.standardOutput = out
         maker.standardError = out
-        do { try maker.run() } catch { return tell("A new password could not be set", error.localizedDescription) }
+        do { try maker.run() } catch { return tell("That did not work", error.localizedDescription) }
         let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         maker.waitUntilExit()
         guard maker.terminationStatus == 0, let home,
-              let path = text.range(of: #"/login/new/[\w-]+"#, options: .regularExpression),
+              let path = text.range(of: #"/login/(new|unlock)/[\w-]+"#, options: .regularExpression),
               let url = URL(string: String(text[path]), relativeTo: home) else {
-            return tell("A new password could not be set", text)
+            return tell("That did not work", text)
         }
         web.load(URLRequest(url: url))
+    }
+
+    // When the kit sends someone to sign in, ask for Touch ID at once if they use it.
+    // Not after they sign out or cancel: then the page and its button wait for them.
+    func webView(_ web: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { sentOn = false }
+    func webView(_ web: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) { sentOn = true }
+    func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+        let ask = sentOn && !signingOut && web.url?.path == "/login"
+        signingOut = false
+        guard ask else { return }
+        web.evaluateJavaScript(#"document.querySelector('a[href="research-participants:unlock"]') !== null"#) { found, _ in
+            if found as? Bool == true { self.unlock() }
+        }
     }
 
     func tell(_ what: String, _ why: String) {
