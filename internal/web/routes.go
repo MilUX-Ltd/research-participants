@@ -1381,7 +1381,16 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 		return "updates", "Updates", data{"U": st, "On": c.policy.On("update_checks")}, err
 	}
 	page("/updates", updates)
-	action("/updates/look", func(c *ctx) (string, error) { return "/updates", a.LookForUpdate(c, c.who) }, updates)
+	action("/updates/look", func(c *ctx) (string, error) {
+		// The first press also turns the control on.
+		if given := controlsGiven(c); given["update_checks"] != "" {
+			if err := a.SetPolicy(c, c.who, core.Policy{"update_checks": given["update_checks"]}); err != nil {
+				return "", err
+			}
+			c.policy["update_checks"] = given["update_checks"]
+		}
+		return "/updates", a.LookForUpdate(c, c.who)
+	}, updates)
 	action("/updates/install", func(c *ctx) (string, error) { return "/updates", a.InstallUpdate(c, c.who, c.form("version")) }, updates)
 
 	page("/audit", admin(func(c *ctx) (string, string, data, error) {

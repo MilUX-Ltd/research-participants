@@ -130,8 +130,7 @@ func TestUpdateTheMacApp(t *testing.T) {
 		t.Fatalf("asked for %d files while switched off: %v", n, f.asked)
 	}
 
-	b.post("/policy/controls", "update_checks", "on").ok()
-	b.post("/updates/look").ok().has("Version 1.1.0 is out", "Update to 1.1.0")
+	b.post("/updates/look", "update_checks", "on").ok().has("Version 1.1.0 is out", "Update to 1.1.0")
 	b.get("/").ok().has("Version 1.1.0 is out")
 	if strings.Contains(f.agent, "1.0.0") || strings.Contains(strings.Join(f.asked, " "), "?") {
 		t.Errorf("the request says more than it needs to: %s %v", f.agent, f.asked)

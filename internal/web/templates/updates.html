@@ -2,7 +2,7 @@
 <p class="lede">You have version {{$u.Current}}.</p>
 {{if $u.Busy}}<div class="note" role="status"><p><strong>Fetching version {{$u.Latest}}.</strong> The app closes and opens again by itself when it is ready. Your data stays where it is.</p><p><a href="/updates">See how it is going</a></p></div>
 {{else if not .D.On}}<p>The app never looks for new versions, because that is switched off. Looking means contacting GitHub, which then sees this computer's network address. It sends nothing about you or your data.</p>
-<form method="post" action="/policy/controls"><input type="hidden" name="update_checks" value="on"><button>Let it look for new versions</button></form>
+<form method="post" action="/updates/look"><button name="update_checks" value="on">Let it look for new versions</button></form>
 <p>Or see the <a href="https://github.com/MilUX-Ltd/research-participants/releases">releases page</a> in your browser.</p>
 {{else}}{{with $u.Problem}}<div class="note bad" role="alert"><p>{{.}}</p></div>{{end}}
 {{if $u.Latest}}<h2>Version {{$u.Latest}} is out</h2>
