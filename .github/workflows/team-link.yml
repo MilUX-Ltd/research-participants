@@ -7,6 +7,41 @@ on:
 permissions:
   contents: read
 jobs:
+  two-linux-computers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps: &trial
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: d232900908e3692098055e86a7f108824597597a # the kit with Windows support
+          path: kit
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build
+        shell: bash
+        run: |
+          mkdir bin; x=$(go env GOEXE)
+          (cd kit && CGO_ENABLED=0 go build -o ../bin/kit$x ./cmd/participants)
+          (cd team-link && CGO_ENABLED=0 go build -o ../bin/team-link$x . && CGO_ENABLED=0 go test -c -o ../bin/trial$x .)
+      - name: Two computers, a router and a file server
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq samba cifs-utils tcpdump linux-modules-extra-$(uname -r) >/dev/null
+          sudo systemctl stop smbd nmbd || true
+          sudo bash team-link/trial/linux.sh "$PWD/bin"
+      - name: Two Windows computers
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          docker pull -q mcr.microsoft.com/windows/servercore:ltsc2022
+          team-link/trial/windows.ps1 "$PWD\bin"
+  two-windows-computers:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps: *trial
   test:
     strategy:
       fail-fast: false

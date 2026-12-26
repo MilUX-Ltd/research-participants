@@ -29,6 +29,9 @@ import (
 var program string
 
 func TestMain(m *testing.M) {
+	if program = os.Getenv("TEAMLINK"); program != "" {
+		os.Exit(m.Run())
+	}
 	dir, _ := os.MkdirTemp("", "teamlink")
 	program = filepath.Join(dir, "team-link.exe")
 	if out, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
