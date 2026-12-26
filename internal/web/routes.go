@@ -20,6 +20,14 @@ import (
 
 type data = map[string]any
 
+// same catches a slip in a password nobody can see being typed.
+func same(c *ctx, name string) error {
+	if c.form(name) != c.form("again") {
+		return core.UserErr("The two passwords are not the same. Type them again.")
+	}
+	return nil
+}
+
 func (s *Server) routes(mux *http.ServeMux) {
 	a := s.App
 	page := func(p string, fn pageFunc) { s.page(mux, p, false, fn) }
@@ -40,6 +48,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 	publicAction("/setup", func(c *ctx) (string, error) {
 		if s.SetupCode != "" && c.form("code") != s.SetupCode {
 			return "", core.UserErr("Enter the setup code. It is in this server's log.")
+		}
+		if err := same(c, "password"); err != nil {
+			return "", err
 		}
 		if _, err := a.Setup(c, c.form("name"), c.form("email"), c.form("password")); err != nil {
 			return "", err
@@ -71,6 +82,34 @@ func (s *Server) routes(mux *http.ServeMux) {
 		s.setCookie(c, token)
 		return "/", nil
 	}, login)
+	public("/login/forgotten", func(c *ctx) (string, string, data, error) {
+		return "forgotten", "Forgotten your password?", data{"MacApp": s.MacApp}, nil
+	})
+	// The link comes from someone at the computer that holds the data.
+	newPassword := func(c *ctx) (string, string, data, error) {
+		list, err := a.Recoverable(c, c.r.PathValue("token"))
+		second := false
+		for _, u := range list {
+			second = second || u.TOTPOn
+		}
+		return "new_password", "Choose a new password", data{"List": list, "Second": second}, err
+	}
+	public("/login/new/{token}", newPassword)
+	publicAction("/login/new/{token}", func(c *ctx) (string, error) {
+		if err := same(c, "password"); err != nil {
+			return "", err
+		}
+		u, err := a.Recover(c, c.r.PathValue("token"), int64(c.num("user")), c.form("password"), c.form("second") == "lost")
+		if err != nil {
+			return "", err
+		}
+		token, err := a.SignIn(c, u.Email, c.form("password"))
+		if err != nil {
+			return "", err
+		}
+		s.setCookie(c, token)
+		return "/", nil
+	}, newPassword)
 	const tripCookie = "participants_sso"
 	trip := func(c *ctx, value string, age int) {
 		http.SetCookie(c.w, &http.Cookie{Name: tripCookie, Value: value, Path: "/login/sso", MaxAge: age, HttpOnly: true,
@@ -177,6 +216,11 @@ func (s *Server) routes(mux *http.ServeMux) {
 			studies, people, err := a.Started(c)
 			if err != nil {
 				return "", "", nil, err
+			}
+			if a.Updater != nil {
+				if d["Update"], err = a.UpdateStatus(c.who); err != nil {
+					return "", "", nil, err
+				}
 			}
 			d["HasStudies"], d["HasPeople"], d["GetStarted"] = studies, people, !studies || !people
 			d["Dir"], d["KeyFile"], d["KeyInside"] = a.Dir, a.KeyFile, filepath.Dir(a.KeyFile) == a.Dir
@@ -1277,7 +1321,9 @@ func calendar(summary string, x core.SlotView) string {
 
 func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string, actionFunc, pageFunc)) {
 	a := s.App
-	page("/settings", func(c *ctx) (string, string, data, error) { return "settings", "Settings", data{}, nil })
+	page("/settings", func(c *ctx) (string, string, data, error) {
+		return "settings", "Settings", data{"Updates": a.Updater != nil}, nil
+	})
 
 	account := func(c *ctx) (string, string, data, error) {
 		tokens, err := a.Tokens(c, c.user.ID)
@@ -1287,6 +1333,9 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 	action("/account/password", func(c *ctx) (string, error) {
 		if !s.limits.allow(fmt.Sprintf("password %d", c.user.ID)) {
 			return "", core.UserErr("Too many attempts. Wait a minute and try again.")
+		}
+		if err := same(c, "new"); err != nil {
+			return "", err
 		}
 		return "/account?done=saved", a.ChangePassword(c, c.user, c.token, c.form("old"), c.form("new"))
 	}, account)
@@ -1368,6 +1417,23 @@ func (s *Server) settingsRoutes(page func(string, pageFunc), action func(string,
 	action("/retention/{id}/keep", func(c *ctx) (string, error) {
 		return "/retention?done=saved", a.KeepParticipant(c, c.who, c.id("id"), c.form("reason"))
 	}, retention)
+
+	updates := func(c *ctx) (string, string, data, error) {
+		st, err := a.UpdateStatus(c.who)
+		return "updates", "Updates", data{"U": st, "On": c.policy.On("update_checks")}, err
+	}
+	page("/updates", updates)
+	action("/updates/look", func(c *ctx) (string, error) {
+		// The first press also turns the control on.
+		if given := controlsGiven(c); given["update_checks"] != "" {
+			if err := a.SetPolicy(c, c.who, core.Policy{"update_checks": given["update_checks"]}); err != nil {
+				return "", err
+			}
+			c.policy["update_checks"] = given["update_checks"]
+		}
+		return "/updates", a.LookForUpdate(c, c.who)
+	}, updates)
+	action("/updates/install", func(c *ctx) (string, error) { return "/updates", a.InstallUpdate(c, c.who, c.form("version")) }, updates)
 
 	page("/audit", admin(func(c *ctx) (string, string, data, error) {
 		var before int64

@@ -1,6 +1,8 @@
 // Research Participants for Mac: a window onto the kit, which runs on this Mac
 // only while the app is open. All the work is done by the bundled program.
 import AppKit
+import LocalAuthentication
+import Security
 import WebKit
 
 final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
@@ -11,6 +13,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     var home: URL?
     var pending = ""
     var quitting = false
+    // Where the kit leaves a new version of this app, once it has checked its signature.
+    let updates = FileManager.default.temporaryDirectory.appendingPathComponent("Research Participants update \(UUID().uuidString)")
 
     func applicationDidFinishLaunching(_ note: Notification) {
         makeMenu()
@@ -38,6 +42,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         env["PARTICIPANTS_URL"] = nil
         // The server watches this pipe and stops if the app goes away for any reason.
         env["PARTICIPANTS_STOP_WITH_PARENT"] = "1"
+        env["PARTICIPANTS_APP_PATH"] = Bundle.main.bundlePath
+        env["PARTICIPANTS_UPDATE_DIR"] = updates.path
         server.environment = env
         server.standardInput = Pipe()
         server.standardError = output
@@ -61,12 +67,46 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     }
 
     func stopped() {
+        // The kit stops with this code when it has left a new version ready.
+        if !quitting && server.terminationReason == .exit && server.terminationStatus == 75 { return update() }
         if !quitting { fail(pending.isEmpty ? "It stopped without saying why." : String(pending.suffix(600))) }
     }
 
-    func fail(_ why: String) {
+    // Swaps what is inside this app for the new version, then opens it. The app itself
+    // stays where it is, so this works for anyone who owns it, administrator or not.
+    func update() {
+        let files = FileManager.default, app = Bundle.main.bundleURL
+        let new = updates.appendingPathComponent("Research Participants.app"), old = updates.appendingPathComponent("old Contents")
+        let inside = app.appendingPathComponent("Contents")
+        do {
+            var code: SecStaticCode?
+            guard SecStaticCodeCreateWithPath(new as CFURL, [], &code) == errSecSuccess, let code,
+                  SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate), nil) == errSecSuccess
+            else { throw CocoaError(.executableLoad) }
+            try files.moveItem(at: inside, to: old)
+            do { try files.moveItem(at: new.appendingPathComponent("Contents"), to: inside) } catch {
+                try files.moveItem(at: old, to: inside)
+                throw error
+            }
+        } catch {
+            fail("The new version could not be put in place: \(error.localizedDescription) Open the app again to carry on with the version you have.", "Research Participants was not updated")
+            return
+        }
+        // Finder and the Dock look again when the date changes.
+        try? files.setAttributes([.modificationDate: Date()], ofItemAtPath: app.path)
+        let open = NSWorkspace.OpenConfiguration()
+        open.createsNewApplicationInstance = true
+        open.environment = ProcessInfo.processInfo.environment.filter { $0.key.hasPrefix("PARTICIPANTS_") }
+        NSWorkspace.shared.openApplication(at: app, configuration: open) { _, error in
+            DispatchQueue.main.async {
+                if let error { self.fail("It was updated, but could not be opened: \(error.localizedDescription)", "Open Research Participants again") } else { NSApp.terminate(nil) }
+            }
+        }
+    }
+
+    func fail(_ why: String, _ what: String = "Research Participants could not start") {
         let alert = NSAlert()
-        alert.messageText = "Research Participants could not start"
+        alert.messageText = what
         alert.informativeText = why
         alert.runModal()
         NSApp.terminate(nil)
@@ -75,6 +115,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     func applicationWillTerminate(_ note: Notification) {
         quitting = true
         if server.isRunning { server.terminate(); server.waitUntilExit() }
+        try? FileManager.default.removeItem(at: updates)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
@@ -83,6 +124,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         if url.host == home?.host && url.port == home?.port || url.absoluteString == "about:blank" { return decisionHandler(.allow) }
+        if url.absoluteString == "research-participants:new-password" { newPassword(); return decisionHandler(.cancel) }
         if url.scheme == "https" || url.scheme == "mailto" { NSWorkspace.shared.open(url) }
         decisionHandler(.cancel)
     }
@@ -110,6 +152,55 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
     }
 
+    // A way back in for someone with no other administrator to ask. The bundled program
+    // makes a link that works once. Anyone using this Mac account could run it, so this
+    // first checks that the person here is its owner and not a passer-by.
+    @objc func newPassword() {
+        guard home != nil else { return }
+        let owner = LAContext()
+        var problem: NSError?
+        guard owner.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
+            // A Mac account with no password has nothing to check.
+            if problem?.code == LAError.passcodeNotSet.rawValue { return openNewPassword() }
+            return tell("Your Mac could not check that it is you", problem?.localizedDescription ?? "Try again.")
+        }
+        owner.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "choose a new password for Research Participants") { good, error in
+            DispatchQueue.main.async {
+                if good { return self.openNewPassword() }
+                let code = (error as? LAError)?.code
+                if code != .userCancel && code != .systemCancel && code != .appCancel {
+                    self.tell("Your Mac could not check that it is you", error?.localizedDescription ?? "Try again.")
+                }
+            }
+        }
+    }
+
+    func openNewPassword() {
+        let maker = Process(), out = Pipe()
+        maker.executableURL = server.executableURL
+        maker.arguments = ["new-password"]
+        maker.environment = server.environment
+        maker.standardOutput = out
+        maker.standardError = out
+        do { try maker.run() } catch { return tell("A new password could not be set", error.localizedDescription) }
+        let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        maker.waitUntilExit()
+        guard maker.terminationStatus == 0, let home,
+              let path = text.range(of: #"/login/new/[\w-]+"#, options: .regularExpression),
+              let url = URL(string: String(text[path]), relativeTo: home) else {
+            return tell("A new password could not be set", text)
+        }
+        web.load(URLRequest(url: url))
+    }
+
+    func tell(_ what: String, _ why: String) {
+        let alert = NSAlert()
+        alert.messageText = what
+        alert.informativeText = why
+        alert.beginSheetModal(for: window)
+    }
+
+    @objc func showUpdates() { if let home { web.load(URLRequest(url: home.appendingPathComponent("updates"))) } }
     @objc func goBack() { web.goBack() }
     @objc func reload() { web.reload() }
     @objc func printPage() {
@@ -135,6 +226,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         }
         menu("Research Participants", [
             item("About Research Participants", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            item("Check for Updates…", #selector(showUpdates), "", self),
+            item("Choose a New Password…", #selector(newPassword), "", self),
             item("Show Data Folder", #selector(showData), "", self),
             .separator(),
             item("Hide", #selector(NSApplication.hide(_:)), "h"),

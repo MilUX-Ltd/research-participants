@@ -23,6 +23,7 @@ import (
 	"github.com/milux-ltd/research-participants/internal/core"
 	"github.com/milux-ltd/research-participants/internal/lang"
 	"github.com/milux-ltd/research-participants/internal/mcpserver"
+	updater "github.com/milux-ltd/research-participants/internal/update"
 	"github.com/milux-ltd/research-participants/internal/web"
 )
 
@@ -36,12 +37,19 @@ Usage:
   participants mcp            run the MCP connector over stdin and stdout
   participants backup FILE    write a copy of the database to FILE
   participants verify-audit   check that the audit log is whole
+  participants new-password   make a link for an administrator who cannot sign in
   participants health         check that a running server answers
   participants phrases        print a blank file for adding a language
   participants version        print the version
 
 Settings come from the environment. See docs/install.md.
 `
+
+// errUpdate means a new version is ready, and the Mac app should swap it in.
+var errUpdate = errors.New("closing to install a new version")
+
+// updateExit is the exit code that tells the Mac app so.
+const updateExit = 75
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.LUTC)
@@ -54,6 +62,9 @@ func main() {
 	if err := run(ctx, command, os.Args[min(2, len(os.Args)):]); err != nil {
 		fmt.Fprintln(os.Stderr, "participants:", err)
 		stop()
+		if errors.Is(err, errUpdate) {
+			os.Exit(updateExit)
+		}
 		os.Exit(1)
 	}
 }
@@ -73,7 +84,7 @@ func run(ctx context.Context, command string, args []string) error {
 	case "help", "-h", "--help":
 		fmt.Printf(usage, version)
 		return nil
-	case "mcp", "backup", "verify-audit":
+	case "mcp", "backup", "verify-audit", "new-password":
 	default:
 		fmt.Fprintf(os.Stderr, usage, version)
 		return fmt.Errorf("there is no command called %q", command)
@@ -87,6 +98,13 @@ func run(ctx context.Context, command string, args []string) error {
 	switch command {
 	case "mcp":
 		return mcpserver.Stdio(ctx, app, version, os.Getenv("PARTICIPANTS_TOKEN"))
+	case "new-password":
+		path, err := app.NewPasswordLink(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Open this to choose a new password. It works once, for 15 minutes, while the kit is running:\n\n  %s%s\n", address(env("PARTICIPANTS_ADDR", "127.0.0.1:8321")), path)
+		return nil
 	case "backup":
 		if len(args) != 1 {
 			return errors.New("say where to write the backup, for example: participants backup /backups/participants.db")
@@ -147,6 +165,11 @@ func loopback(host string) bool {
 	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
+// address is where people open the kit.
+func address(listening string) string {
+	return strings.TrimSuffix(env("PARTICIPANTS_URL", "http://"+listening), "/")
+}
+
 func serve(ctx context.Context) error {
 	addr := env("PARTICIPANTS_ADDR", "127.0.0.1:8321")
 	listen, err := net.Listen("tcp", addr)
@@ -160,7 +183,7 @@ func serve(ctx context.Context) error {
 	}
 	defer app.DB.Close()
 
-	app.URL = strings.TrimSuffix(env("PARTICIPANTS_URL", "http://"+listen.Addr().String()), "/")
+	app.URL = address(listen.Addr().String())
 	u, err := url.Parse(app.URL)
 	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" || u.Path != "" {
 		return errors.New("PARTICIPANTS_URL must look like https://research.example.org, with no path")
@@ -194,7 +217,13 @@ func serve(ctx context.Context) error {
 		}
 	}
 
-	s := &web.Server{App: app, Version: version, TrustProxy: os.Getenv("PARTICIPANTS_TRUST_PROXY") == "1",
+	update := make(chan struct{})
+	app.Updater, err = updater.New(os.Getenv("PARTICIPANTS_APP_PATH"), os.Getenv("PARTICIPANTS_UPDATE_DIR"), version, func() { close(update) })
+	if err != nil {
+		return err
+	}
+
+	s := &web.Server{App: app, Version: version, TrustProxy: os.Getenv("PARTICIPANTS_TRUST_PROXY") == "1", MacApp: os.Getenv("PARTICIPANTS_APP_PATH") != "",
 		MCP: mcpserver.HTTP(app, version, web.Local)}
 	needs, err := app.NeedsSetup(ctx)
 	if err != nil {
@@ -215,6 +244,7 @@ func serve(ctx context.Context) error {
 	working, stopWork := context.WithCancel(ctx)
 	idle := make(chan struct{})
 	go func() { app.RunReminders(working); close(idle) }()
+	go app.RunUpdates(working)
 	// Let an email that is being sent finish, so that it is recorded as sent.
 	defer func() {
 		stopWork()
@@ -228,15 +258,18 @@ func serve(ctx context.Context) error {
 		// The Mac app holds the other end of stdin, which closes when the app ends.
 		go func() { io.Copy(io.Discard, os.Stdin); close(parent) }()
 	}
+	var why error
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
 	case <-parent:
+	case <-update:
+		why = errUpdate
 	}
 	stopping, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(stopping)
+	return errors.Join(why, srv.Shutdown(stopping))
 }
 
 // health is for container and service checks, where there may be no curl.

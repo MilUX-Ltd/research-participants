@@ -36,6 +36,7 @@ type Server struct {
 	MCP        http.Handler
 	SetupCode  string // asked for at setup when other computers can reach the server
 	TrustProxy bool
+	MacApp     bool // the Mac app is showing the pages
 	Version    string
 	pages      map[string]*template.Template
 	limits     limiter

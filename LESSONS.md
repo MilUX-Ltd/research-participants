@@ -2,6 +2,8 @@
 
 Newest first. One line each: what happened, and what to do about it.
 
+- 2026-12-26. "Keep two administrators" is no help to someone running the kit alone on a Mac. Give the smallest set-up its own way back in (AT-47).
+- 2026-12-26. Many people are not administrators of their own Mac. They may own an app in Applications and still not be allowed to move it. Change what is inside the app, not the app.
 - 2026-12-25. How strict to be was asked once, for the whole kit, at set-up. The first person to use it for real saw at once that it belongs to each study. Ask where a decision is made in the work before deciding where to store it.
 - 2026-12-25. A consent form can be half translated, or go out of step when the English changes. Translations are keyed by the English text, so they lapse by themselves (AT-34).
 - 2026-12-25. Some sign-in providers send an email address that nobody has checked. Tie an account to the provider's own number for a person, and use the address once at most (AT-32).

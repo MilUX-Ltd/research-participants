@@ -47,6 +47,7 @@ This page is generated: run `go test ./internal/core -run Controls -update`.
 | --- | --- | --- | --- | --- | --- |
 | Public web forms<br>`public_forms` | People, Study | off | on | on | Panel sign-up, screeners, and each participant's own page. When off, researchers fill these in with the participant. |
 | Send email from this server<br>`outbound_email` | People, Study | off | on | on | Needs a mail server in the configuration. When off, messages are prepared for you to send from your own mail system. |
+| Look for new versions on GitHub<br>`update_checks` | Kit | off | off | off | Mac app only. Once a day, the app asks GitHub which version is newest. It sends nothing about you or your data, but GitHub sees this computer's network address. Nothing is installed until an administrator says so. |
 | Session reminders<br>`reminders` | Study | prepare | send | send | "Prepare" writes each reminder for someone to send. "Send" emails it without anyone pressing a button, if email is on. |
 | Hours before a session to remind people<br>`reminder_hours` | Study | 24 | 24 | 24 | Nobody is reminded of a session they booked later than this. |
 

@@ -18,7 +18,7 @@ func TestSetup(t *testing.T) {
 	b := s.browser()
 	b.get("/").ok().has("Set up").lacks("Government and MOD")
 	s.admin("government").get("/policy").ok().has("Government and MOD")
-	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password)
+	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password, "again", password)
 	b.post("/login", "email", "eve@example.org", "password", password).has("Sign in")
 }
 
@@ -328,7 +328,7 @@ func TestRestartBackupAndKey(t *testing.T) {
 func TestSetupCodeOnNetwork(t *testing.T) {
 	s := start(t, "PARTICIPANTS_URL=https://research.example.org")
 	b := s.browser()
-	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password).wants(422).has("setup code")
+	b.post("/setup", "name", "Eve", "email", "eve@example.org", "password", password, "again", password).wants(422).has("setup code")
 	if !strings.Contains(s.logs.String(), "setup code") {
 		t.Error("the setup code is not in the log")
 	}

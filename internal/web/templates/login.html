@@ -4,5 +4,5 @@
 {{template "field" (map "Name" "email" "Label" "Email address" "Type" "email" "Value" (.F "email" "") "Auto" "username" "Need" true)}}
 {{template "field" (map "Name" "password" "Label" "Password" "Type" "password" "Auto" "current-password" "Need" true)}}
 <button{{if .D.SSO}} class="quiet"{{end}}>Sign in</button></form>
-<p class="soft">Forgotten your password? An administrator can set a new one.</p>
+<p><a href="/login/forgotten">Forgotten your password?</a></p>
 {{end}}

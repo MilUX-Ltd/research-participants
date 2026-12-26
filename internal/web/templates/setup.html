@@ -5,5 +5,6 @@
 {{template "field" (map "Name" "name" "Label" "Your name" "Value" (.F "name" "") "Auto" "name" "Need" true)}}
 {{template "field" (map "Name" "email" "Label" "Email address" "Type" "email" "Value" (.F "email" "") "Auto" "username" "Need" true)}}
 {{template "field" (map "Name" "password" "Label" "Password" "Type" "password" "Help" "At least 12 characters. Three or four random words work well." "Auto" "new-password" "Need" true)}}
+{{template "field" (map "Name" "again" "Label" "Type the password again" "Type" "password" "Auto" "new-password" "Need" true)}}
 <button>Create the account</button></form>
 {{end}}

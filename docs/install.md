@@ -14,6 +14,12 @@ The kit runs only while the app is open, and only this Mac can reach it. The dat
 
 An assistant can connect only while the app is open.
 
+### Updates
+
+From version 0.6.0 the app can update itself. An administrator turns this on in **Settings, Updates**. The app then asks GitHub once a day which version is newest, and says so on the front page. Nothing is installed until an administrator presses **Update**.
+
+The app must be somewhere your Mac account may change. If it is not, the page says so. The Applications folder inside your own home folder always works.
+
 ## Linux or a virtual machine
 
 ```sh
@@ -113,11 +119,24 @@ To restore, put the backup in the data folder as `participants.db`, with the key
 
 ## Upgrade
 
-Back up, replace the program or app, and start it. The database updates itself. An older version refuses to open a newer database.
+Back up, replace the program or app, and start it. The Mac app can also [update itself](#updates). The database updates itself. An older version refuses to open a newer database.
 
 ## Forgotten password
 
-Another administrator can set a new one in Settings, Team. Keep two administrators, because there is no other way back in.
+Another administrator can set a new one in Settings, Team.
+
+If you are the only administrator:
+
+- **In the Mac app**, choose "Forgotten your password?" on the sign-in page, or "Choose a New Password…" in the Research Participants menu. It asks for Touch ID or your Mac password first.
+- **On a server**, run this where the kit runs, with the same settings, then open the link it prints while the kit is running:
+
+```sh
+participants new-password
+```
+
+The link works once and lasts 15 minutes. Anyone who has it can choose an administrator's password, so do not send it by email or chat. A new password signs that person out everywhere and disconnects their assistants. If they have also lost their authenticator app, the same page can turn the second step off for them. Both the link and the change are in the audit log.
+
+Only someone who can already read the data folder and the key file can do this. Keep both to people you trust.
 
 ## Check a download
 

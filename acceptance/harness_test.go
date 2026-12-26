@@ -197,7 +197,7 @@ const password = "correct horse battery"
 func (s *server) admin(level string) *browser {
 	s.t.Helper()
 	b := s.browser()
-	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password).ok()
+	b.post("/setup", "name", "Ada Admin", "email", "ada@example.org", "password", password, "again", password).ok()
 	b.post("/policy", "preset", level).ok()
 	s.level = level
 	return b
