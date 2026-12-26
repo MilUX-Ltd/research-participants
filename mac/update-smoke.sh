@@ -28,7 +28,12 @@ inside() { defaults read "$app/Contents/Info" CFBundleShortVersionString; }
 url="http://127.0.0.1:$port"
 answers() { curl -fsS "$url/healthz" >/dev/null 2>&1; }
 wait_for() { for _ in $(seq 120); do "$@" && return 0; sleep 0.5; done; echo "gave up waiting: $*"; exit 1; }
-send() { curl -fsS -o "$work/page" -b "$work/jar" -c "$work/jar" -H "Origin: $url" -L "$@"; }
+send() {
+  curl -sS --fail-with-body -o "$work/page" -b "$work/jar" -c "$work/jar" -H "Origin: $url" -L "$@" && return 0
+  echo "$1 was refused:"; sed -n '/role="alert"/p' "$work/page" | sed 's/<[^>]*>/ /g'; return 1
+}
+published() { curl -fsS "http://127.0.0.1:$site/latest/download/update-mac.json" >/dev/null 2>&1; }
+wait_for published
 spctl --status || true
 # Opened the way a person opens it, so that macOS makes its usual checks.
 open -n --env PARTICIPANTS_DATA="$work/data" --env PARTICIPANTS_ADDR=127.0.0.1:$port "$app"
