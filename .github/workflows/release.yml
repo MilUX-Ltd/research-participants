@@ -1,31 +1,58 @@
 name: Release
-# A person starts this from the Actions page, on main. The newest version in the
-# changelog is built, tagged and published. An existing version is refused.
+# Runs on every merge to main. It runs all the checks, then publishes the newest version
+# in the changelog if that version is not out yet. Otherwise it stops there, and passes.
+# A person can also start it from the Actions page, to try again after a failure.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
+# One at a time, and never stopped half way through publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
 # Standard runners only: they are free for a public repository.
 jobs:
-  release:
+  check:
     if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      publish: ${{ steps.find.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the version, and whether it is out
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' CHANGELOG.md | head -1)
+          test -n "$version"
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' > published.txt
+          if grep -qxF "v$version" published.txt; then publish=false; say="$version is already published, so there is nothing to publish."; else publish=true; say="Publishing $version once every check has passed."; fi
+          echo "$say" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "version=$version"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
+  release:
+    needs: [check, version]
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.publish == 'true'
     runs-on: macos-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     # Holds the key that signs updates. Only main can use it: see docs/releasing.md.
     environment: release
     env:
       GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version-file: go.mod }
-      - name: Find the version
-        run: |
-          version=$(sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' CHANGELOG.md | head -1)
-          test -n "$version"
-          if gh release view "v$version" >/dev/null 2>&1; then echo "$version is already published. Add the next version to CHANGELOG.md."; exit 1; fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
       - run: go test -count=1 ./...
       - run: mac/build.sh "$VERSION" && mac/smoke.sh
       - run: windows/build.sh "$VERSION"

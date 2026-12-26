@@ -12,7 +12,7 @@ Nothing from MilUX's vault, its clients, or defence work that is not already pub
 - Write the acceptance test first and see it fail. `acceptance/` drives the built program from outside; tests there are numbered AT-nn and named in the threat model.
 - Keep pull requests few. One can hold a whole release.
 - Update `CHANGELOG.md`, `CONTEXT.md`, the threat model and the docs in the same change. `docs/controls.md` is generated: `go test ./internal/core -run Controls -update`.
-- Versions follow semantic versioning. To publish, a person runs the Release workflow on main; it takes the version from `CHANGELOG.md` and tags it `vX.Y.Z`.
+- Versions follow semantic versioning. Merging a new version at the top of `CHANGELOG.md` into main publishes it to everyone, tagged `vX.Y.Z`, once the checks pass. Tell the owner before you merge one.
 - When something surprises you, add a line to `LESSONS.md`.
 
 ## Checks
