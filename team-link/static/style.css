@@ -110,3 +110,9 @@ details[open] > summary { margin-bottom: 1rem }
 .control select, .control input { margin: 0 }
 @media (max-width: 40rem) { .control, dl { grid-template-columns: 1fr } dt { border: 0; padding-bottom: 0 } .push { margin-inline-start: 0 } main { padding-top: 1.75rem } }
 @media print { .top, .tabs, footer, form, button, .button { display: none } }
+
+/* Team Link only */
+.cell.push { margin-inline-start: auto }
+.link { user-select: all }
+.number { font-size: 1.75rem; font-weight: 700; margin: 0 0 1rem }
+.card > h3:first-child { margin-top: 0 }

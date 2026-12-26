@@ -37,3 +37,12 @@ jobs:
           "DRIVE=\\localhost\research" >> $env:GITHUB_ENV
       - run: cd team-link && KIT="$GITHUB_WORKSPACE/participants.exe" go test -count=1 -v .
         shell: bash
+      - name: Open the packaged Mac program
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          sh team-link/pack.sh "$RUNNER_TEMP/pack"
+          cd "$RUNNER_TEMP/pack" && mkdir out && cd out && unzip -q ../Team-Link-demo-mac.zip
+          lipo -info "Team-Link/Team Link" && codesign -dv "Team-Link/Team Link"
+          TEAMLINK_NO_BROWSER=1 "Team-Link/Team Link" > log & sleep 3
+          curl -sfL -c jar -b jar "$(grep -o 'http://[^ ]*' log)" | grep "I lead the research"
